@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.media.ToneGenerator;
 import android.util.Log;
 
+import com.demo.opencv.AI.FacialToneEstimator;
 import com.demo.opencv.other.AudioManager;
 import com.demo.opencv.metrics.TypingTest;
 import com.demo.opencv.other.ClinicalData;
@@ -96,6 +97,8 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         textEntryManager.updateSettings(applicationContext); // update settings for text entry
         quickChatManager.initialize(mContext);
         quickChatManager.setLanguage(userDataManager.getLanguage());
+        textEntryManager.setSosRequester(mainView::requestSosConfirmation);
+        quickChatManager.setSosRequester(mainView::requestSosConfirmation);
 
         clinicalData = new ClinicalData();
         appliveData.calibrationInstruction = "Eye Calibration";
@@ -368,6 +371,14 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public void setGazeInputPaused(boolean paused) { gazeInputPaused = paused; }
 
     @Override
+    public void onCallerMessage(String message) { // the reply joins the context, so its answer words are offered
+        if (message == null || message.trim().isEmpty()) return;
+        userDataManager.setTextEntryContext(message);
+        textEntryManager.updateContext(message);
+        appliveData.setKeyboardDisplays(textEntryManager.getDisplays());
+    }
+
+    @Override
     public void clearText() {
         keyboardManager.reset();
         textEntryManager.clearText();
@@ -388,6 +399,10 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         prevMat = rgbMat;
        // Log.d("MVPPresenter", "Frame loaded");
         DetectionOutput detectionOutput = model.classifyGaze(rgbMat); // get detection output from model
+        if (detectionOutput != null) { // the call tone suggestion, from the same ML Kit pass (no extra model)
+            FacialToneEstimator.shared.update(detectionOutput.faceDetected, detectionOutput.smilingProbability,
+                    detectionOutput.browEyeRatio, System.currentTimeMillis());
+        }
      //   Log.d("MVPPresenter", "Frame processed");
 
         if (detectionOutput != null && detectionOutput.leftNIC != null) {

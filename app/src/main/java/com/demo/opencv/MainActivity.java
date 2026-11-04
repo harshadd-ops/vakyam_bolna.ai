@@ -44,6 +44,8 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 
+import com.demo.opencv.AI.BolnaManager;
+import com.demo.opencv.AI.BolnaPayloads;
 import com.demo.opencv.features.blinkkeyboard.BlinkKeyboard;
 import com.demo.opencv.features.blinkkeyboard.EyeClosureEstimator;
 import com.demo.opencv.fragments.calibration_display;
@@ -63,6 +65,7 @@ import com.demo.opencv.sensors.SensorSimulation;
 import com.demo.opencv.vision.DetectionOutput;
 import com.demo.opencv.vision.ImageFormatUtils;
 import com.demo.opencv.vision.Model;
+import com.demo.opencv.yesno.Answer;
 import com.demo.opencv.yesno.YesNoController;
 import com.demo.opencv.yesno.YesNoQuestion;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -111,6 +114,12 @@ public class MainActivity extends AppCompatActivity
     private boolean lowLightCamera = false;
 
     private volatile YesNoController yesNo;
+    private View bolnaCallBar;
+    private TextView bolnaCallText;
+    private Button bolnaCallAction;
+    private static final long CALL_BAR_LINGER_MS = 30_000;
+    private final Runnable hideCallBar = () -> { if (bolnaCallBar != null) bolnaCallBar.setVisibility(View.GONE); };
+    private final BolnaManager.Listener bolnaListener = this::onBolnaUpdate;
     private final EyeClosureEstimator eyeClosure = new EyeClosureEstimator(); // camera thread only
     private View typingTestBar;
     private TextView typingTestText;
@@ -193,6 +202,18 @@ public class MainActivity extends AppCompatActivity
         sensorController = new SensorHealthController(this, presenter, sensorListener);
 
         yesNo = new YesNoController(this, presenter);
+        bolnaCallBar = findViewById(R.id.bolnaCallBar);
+        bolnaCallText = findViewById(R.id.bolnaCallText);
+        bolnaCallAction = findViewById(R.id.bolnaCallAction);
+        bolnaCallAction.setOnClickListener(v -> {
+            if (BolnaManager.getInstance().isCallActive()) {
+                BolnaManager.getInstance().stopActiveCall(this, outcome ->
+                        Toast.makeText(getApplicationContext(), outcome.getMessage(), Toast.LENGTH_SHORT).show());
+            } else {
+                hideCallBar.run();
+            }
+        });
+        BolnaManager.getInstance().addListener(bolnaListener);
         typingTestBar = findViewById(R.id.typingTestBar);
         typingTestText = findViewById(R.id.typingTestText);
         typingTestDone = findViewById(R.id.typingTestDone);
@@ -433,6 +454,7 @@ public class MainActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         if (sensorController != null) sensorController.start();
+        BolnaManager.getInstance().startInboundMonitor(this); // only when turned on in Settings
         renderTypingTest(); // a test may have been armed or finished while the blink keyboard was open
     }
 
@@ -461,6 +483,7 @@ public class MainActivity extends AppCompatActivity
     @Override
     protected void onPause() {
         if (sensorController != null) sensorController.stop();
+        BolnaManager.getInstance().stopInboundMonitor();
         if (yesNo != null) yesNo.close();
         mainHandler.removeCallbacks(typingTestClock);
         dismissSensorMessage();
@@ -472,7 +495,9 @@ public class MainActivity extends AppCompatActivity
         super.onDestroy();
         if (sensorController != null) sensorController.release();
         TypingTest.removeListener(typingTestListener);
+        BolnaManager.getInstance().removeListener(bolnaListener);
         mainHandler.removeCallbacks(typingTestClock);
+        mainHandler.removeCallbacks(hideCallBar);
         if (presenter != null) {
             presenter.onDestroy();
         }
@@ -642,6 +667,58 @@ public class MainActivity extends AppCompatActivity
         });
     }
 
+
+    /**
+     * SOS by eye, step two: nothing is dialled until the patient looks left for YES on this screen. The
+     * request itself came from a deliberate look (Finish screen Left-Up, or an emergency Quick chat phrase).
+     */
+    @Override
+    public void requestSosConfirmation(String sentence) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || yesNo == null) return;
+            UserDataManager app = (UserDataManager) getApplication();
+            String missing = new BolnaManager.AppStore(app).load().missingForCall();
+            if (missing != null) {
+                showCallBar(getString(R.string.Bolna_SosNotSetUp, missing), true, false);
+                return;
+            }
+            yesNo.open(getString(R.string.Bolna_SosConfirm), answer -> {
+                if (answer == Answer.YES) BolnaManager.getInstance().triggerSos(this, sentence);
+            });
+        });
+    }
+
+    /** Main thread: every step of a Bolna call, outbound or inbound. */
+    private void onBolnaUpdate(BolnaManager.CallUpdate update) {
+        if (isFinishing() || isDestroyed()) return;
+        boolean sos = update.getKind() == BolnaPayloads.CallKind.SOS;
+        String who = update.getInbound() ? getString(R.string.Bolna_Incoming)
+                : sos ? getString(R.string.Bolna_SosCall) : getString(R.string.Bolna_Call);
+        String text = (update.getSimulated() ? getString(R.string.Bolna_Simulated) + " · " : "") + who + " · " + update.getMessage();
+        showCallBar(text, sos || update.getPhase() == BolnaManager.Phase.FAILED, update.getPhase().getLive());
+        if (!update.getFinished()) return;
+
+        String reply = update.getReply();
+        if (reply != null && !reply.trim().isEmpty()) {
+            presenter.onCallerMessage(reply);
+        }
+        String question = update.getQuestionForPatient();
+        if (question != null && yesNo != null) {
+            String number = update.getAnswerBackNumber();
+            yesNo.open(question, answer ->
+                    BolnaManager.getInstance().sendAnswerBack(this, question, answer == Answer.YES, number));
+        }
+    }
+
+    private void showCallBar(String text, boolean urgent, boolean live) {
+        if (bolnaCallBar == null) return;
+        mainHandler.removeCallbacks(hideCallBar);
+        bolnaCallText.setText(text);
+        bolnaCallBar.setBackgroundColor(ContextCompat.getColor(this, urgent ? R.color.vk_emergency : R.color.vk_accent));
+        bolnaCallAction.setText(live ? R.string.Bolna_Stop : R.string.Bolna_Close);
+        bolnaCallBar.setVisibility(View.VISIBLE);
+        if (!live) mainHandler.postDelayed(hideCallBar, CALL_BAR_LINGER_MS);
+    }
 
     @Override
     public void onQuickChatButtonClicked(int input) {

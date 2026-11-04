@@ -6,6 +6,10 @@ public class KeyboardData {
     public String TextInput;
     public String context;
     public String sentence;
+    // Finish screen: the tone the call will use, read from the face until the user changes it (Look Up)
+    public String toneLabel = "Calm";
+    public String toneName = "CALM";
+    public boolean toneChosenByUser = false;
     void setOptions(String[] options) {
         this.Options = options;
     }

@@ -42,6 +42,7 @@ public class text_mode_display extends Fragment {
     TextView textInput, sentenceBox;
     TextView contextBox;
     TextView finishBox;
+    TextView finishToneChip;
     ImageButton recordButton;
     final int[] keyboardInputMat = {-1, 1, 2, 0, -1, 3, 4, 5}; // convert gaze type into keyboard input
     List<TextView> keyboardOptions = new ArrayList<>();
@@ -160,6 +161,10 @@ public class text_mode_display extends Fragment {
         if (backBtn != null) finishedScreenTexts.add(backBtn);
         finishBox = view.findViewById(R.id.finishBox);
         if (finishBox != null) finishedScreenTexts.add(finishBox);
+        TextView sosChip = view.findViewById(R.id.finishSosChip);
+        if (sosChip != null) finishedScreenTexts.add(sosChip);
+        finishToneChip = view.findViewById(R.id.finishToneChip);
+        if (finishToneChip != null) finishedScreenTexts.add(finishToneChip);
         TextView darkenLayer = view.findViewById(R.id.darkenLayer);
         if (darkenLayer != null) finishedScreenTexts.add(darkenLayer);
 
@@ -169,6 +174,10 @@ public class text_mode_display extends Fragment {
         if (callBolnaImg != null) finishedScreenImages.add(callBolnaImg);
         ImageView backImg = view.findViewById(R.id.backButtonImage);
         if (backImg != null) finishedScreenImages.add(backImg);
+        ImageView sosImg = view.findViewById(R.id.finishSosChipImage);
+        if (sosImg != null) finishedScreenImages.add(sosImg);
+        ImageView toneImg = view.findViewById(R.id.finishToneChipImage);
+        if (toneImg != null) finishedScreenImages.add(toneImg);
         toggleFinishedScreen(false); // closed finished screen
 
         if (useFirstLayout) {
@@ -205,6 +214,8 @@ public class text_mode_display extends Fragment {
         if (speakBtn != null) speakBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(1));
         if (callBolnaBtn != null) callBolnaBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(2));
         if (backBtn != null) backBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(5));
+        if (sosChip != null) sosChip.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(4));
+        if (finishToneChip != null) finishToneChip.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(0));
 
         for (int i = 0; i < Math.min(6, keyboardOptions.size()); i++) { // add click listeners for the eye gesture buttons
             int finalI = i;
@@ -265,6 +276,10 @@ public class text_mode_display extends Fragment {
                 if (finishedScreenDisplayed && finishBox != null) {
                     setText(finishBox, keyboardData.sentence);
                 }
+                if (finishedScreenDisplayed && finishToneChip != null) {
+                    finishToneChip.setText(getString(keyboardData.toneChosenByUser
+                            ? R.string.TextEntry_ToneChosen : R.string.TextEntry_ToneFromFace, toneText(keyboardData.toneName)));
+                }
                 for (int i = 0; i < keyboardOptions.size(); i++) {
                     if (keyboardData.Options != null && keyboardData.Options.length > i) {
                         setText(keyboardOptions.get(i), keyboardData.Options[i]); // set string resource
@@ -310,6 +325,12 @@ public class text_mode_display extends Fragment {
                 }
             }
         });
+    }
+
+    private String toneText(String toneName) {
+        if ("WARM".equals(toneName)) return getString(R.string.TextEntry_ToneWarm);
+        if ("URGENT".equals(toneName)) return getString(R.string.TextEntry_ToneUrgent);
+        return getString(R.string.TextEntry_ToneCalm);
     }
 
     @Override

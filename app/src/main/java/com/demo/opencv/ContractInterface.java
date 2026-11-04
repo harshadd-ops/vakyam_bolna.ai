@@ -18,6 +18,7 @@ public interface ContractInterface {
         void openCalibration();
         void openQuickChat();
         void onSentenceForPatient(String sentence); // said into the microphone or typed as context
+        void requestSosConfirmation(String sentence); // ask "Call for emergency help now?" on the Yes/No screen
     }
 
     interface Model {
@@ -45,5 +46,6 @@ public interface ContractInterface {
         void setGazeInputPaused(boolean paused); // eye gestures stop selecting while another screen reads the eyes
         void finishTypingTest();
         void clearText(); // empty the text box of every gaze text-entry mode
+        void onCallerMessage(String message); // a caregiver's reply from a Bolna call, shown as context
     }
 }

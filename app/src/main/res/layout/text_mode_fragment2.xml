@@ -2,7 +2,7 @@
 <!-- Three columns on a 16dp margin / 12dp gutter grid.
      Sides: four corner tiles, each holding a main option (badge row) and a sub option (lower part).
      Centre: Switch and Finish, then typed letters, the suggested sentence and the context.
-     The finish overlay (darkenLayer, finishBox, speak and back) sits above everything. -->
+     The finish overlay (darkenLayer, finishBox, SOS and tone chips, speak, call and back) sits above everything. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -363,7 +363,7 @@
         app:autoSizeMaxTextSize="30sp"
         app:autoSizeMinTextSize="18sp"
         app:autoSizeTextType="uniform"
-        app:layout_constraintBottom_toTopOf="@id/speakButton"
+        app:layout_constraintBottom_toTopOf="@id/finishSosChip"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
@@ -384,7 +384,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toStartOf="@id/callBolnaButton"
         app:layout_constraintStart_toStartOf="@id/finishBox"
-        app:layout_constraintTop_toBottomOf="@id/finishBox" />
+        app:layout_constraintTop_toBottomOf="@id/finishSosChip" />
 
     <TextView
         android:id="@+id/callBolnaButton"
@@ -446,5 +446,60 @@
         app:layout_constraintBottom_toBottomOf="@id/backButton"
         app:layout_constraintStart_toStartOf="@id/backButton"
         app:layout_constraintTop_toTopOf="@id/backButton" />
+
+    <!-- Look Left-Up: SOS (confirmed on the Yes/No screen). Look Up: change the call's tone. -->
+    <TextView
+        android:id="@+id/finishSosChip"
+        style="@style/Vk.PillTile"
+        android:layout_height="56dp"
+        android:layout_marginTop="@dimen/vk_gutter"
+        android:layout_marginEnd="@dimen/vk_half_gutter"
+        android:background="@drawable/gaze_option_bg_2"
+        android:text="@string/TextEntry_Sos"
+        android:textColor="@color/vk_emergency"
+        android:translationZ="22dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toTopOf="@id/speakButton"
+        app:layout_constraintEnd_toStartOf="@id/finishToneChip"
+        app:layout_constraintHorizontal_weight="1"
+        app:layout_constraintStart_toStartOf="@id/finishBox"
+        app:layout_constraintTop_toBottomOf="@id/finishBox" />
+
+    <TextView
+        android:id="@+id/finishToneChip"
+        style="@style/Vk.PillTile"
+        android:layout_height="56dp"
+        android:layout_marginStart="@dimen/vk_half_gutter"
+        android:background="@drawable/gaze_option_bg_2"
+        android:translationZ="22dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/finishSosChip"
+        app:layout_constraintEnd_toEndOf="@id/finishBox"
+        app:layout_constraintHorizontal_weight="2"
+        app:layout_constraintStart_toEndOf="@id/finishSosChip"
+        app:layout_constraintTop_toTopOf="@id/finishSosChip"
+        tools:text="Tone: Warm · from your face" />
+
+    <ImageView
+        android:id="@+id/finishSosChipImage"
+        style="@style/Vk.Badge"
+        android:layout_marginStart="@dimen/vk_badge_inset"
+        android:src="@drawable/ic_gaze_left_up"
+        android:translationZ="25dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/finishSosChip"
+        app:layout_constraintStart_toStartOf="@id/finishSosChip"
+        app:layout_constraintTop_toTopOf="@id/finishSosChip" />
+
+    <ImageView
+        android:id="@+id/finishToneChipImage"
+        style="@style/Vk.Badge"
+        android:layout_marginStart="@dimen/vk_badge_inset"
+        android:src="@drawable/ic_gaze_up"
+        android:translationZ="25dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/finishToneChip"
+        app:layout_constraintStart_toStartOf="@id/finishToneChip"
+        app:layout_constraintTop_toTopOf="@id/finishToneChip" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

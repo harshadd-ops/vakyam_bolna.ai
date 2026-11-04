@@ -145,6 +145,42 @@
 
     </LinearLayout>
 
+    <!-- Bolna call status: shown on every screen while a call runs and briefly after it ends. -->
+    <LinearLayout
+        android:id="@+id/bolnaCallBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vk_accent"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/bolnaCallText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:textColor="@color/vk_on_chrome"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            tools:text="Call · Ringing" />
+
+        <Button
+            android:id="@+id/bolnaCallAction"
+            style="@style/Widget.AppCompat.Button.Borderless"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/Bolna_Close"
+            android:textColor="@color/vk_on_chrome"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">

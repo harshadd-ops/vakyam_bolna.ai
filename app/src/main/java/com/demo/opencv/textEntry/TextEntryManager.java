@@ -10,6 +10,10 @@ import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import com.demo.opencv.AI.BolnaManager;
+import com.demo.opencv.AI.BolnaPayloads;
+import com.demo.opencv.AI.FacialTone;
+import com.demo.opencv.AI.FacialToneEstimator;
+import com.demo.opencv.AI.SosRequester;
 import com.demo.opencv.AI.GeminiManager;
 import com.demo.opencv.BuildConfig;
 import com.demo.opencv.UserDataManager;
@@ -48,6 +52,9 @@ public class TextEntryManager {
     String lastSpokenLanguage = HinglishDetector.ENGLISH; // what Language = English last spoke in: English or Hinglish
     String llmLanguage = HinglishDetector.ENGLISH; // what the last sentence was generated in
     static final String GENERATING = "Generating...";
+    FacialTone faceToneAtFinish = FacialTone.CALM; // what the face showed when the Finish screen opened
+    FacialTone chosenTone = null; // set once the user changes the tone with Look Up
+    SosRequester sosRequester; // asks the app to confirm an SOS (Look Left-Up on the Finish screen)
 
     String NoMatchString = "No match";
     String NextPageString = "Next page";
@@ -157,7 +164,7 @@ public class TextEntryManager {
 
     void WordMode(int selection) { // when the user is typing words
         switch (selection) {
-            case 0 -> keyboardData.finished = true; // open finished page
+            case 0 -> openFinished(); // open finished page
             case 1 -> {selectWord(2); nextWordPrediction(NWPWords); sentencePrediction(); }
             case 2 -> nextPage();
             case 3 -> {mode = 1; currentPage = 1;}
@@ -166,13 +173,44 @@ public class TextEntryManager {
         }
     }
 
+    // Finish screen: Left speaks in the room (offline), Right calls the caregiver through Bolna, Up changes the
+    // call's tone, Left-Up asks for an SOS (confirmed on the Yes/No screen), Right-Up goes back to typing.
+    // Closing the eyes does nothing here: a long closure is how a tired patient rests.
     void finishedMode(int selection) { // when the user finished text entry
         switch (selection) {
+            case 0 -> chosenTone = callTone().next(); // look up: Warm -> Calm -> Urgent
             case 1 -> utterText(); // speak text
-            case 2 -> callViaBolna(); // call remote caregiver via Bolna V2 Envoy
+            case 2 -> callViaBolna(); // call remote caregiver via Bolna
+            case 4 -> requestSos(); // look left-up: SOS, after a yes on the confirmation screen
             case 5 -> keyboardData.finished = false; // return to typing
             default -> {} // other inputs are safe no-ops
         }
+    }
+
+    void openFinished() {
+        keyboardData.finished = true;
+        faceToneAtFinish = FacialToneEstimator.shared.getCurrent(); // frozen, so it does not flicker while read
+        chosenTone = null;
+    }
+
+    /** The tone a call placed now would use: the user's choice, else the face's, made urgent by an urgent sentence. */
+    public FacialTone callTone() {
+        if (chosenTone != null) return chosenTone;
+        return FacialToneEstimator.suggest(faceToneAtFinish, BolnaPayloads.detectUrgencyLevel(currentText()));
+    }
+
+    public void setSosRequester(SosRequester requester) {
+        this.sosRequester = requester;
+    }
+
+    private String currentText() {
+        return LLMEnabled ? current.Sentence : current.getWords();
+    }
+
+    void requestSos() {
+        if (sosRequester == null) return;
+        String text = currentText();
+        sosRequester.requestSos(text == null || GENERATING.equals(text) || current.Words.isEmpty() ? null : text);
     }
 
     void letterMode(int selection) {
@@ -228,6 +266,10 @@ public class TextEntryManager {
         } else {
             keyboardData.sentence = (mContext != null) ? mContext.getString(R.string.TextEntry_EnableLLM) : "Enable LLM to generate";
         }
+        FacialTone tone = callTone();
+        keyboardData.toneLabel = tone.getLabel();
+        keyboardData.toneName = tone.name();
+        keyboardData.toneChosenByUser = chosenTone != null;
         if (context == null || context.isEmpty()) {
             keyboardData.context = "";
         } else {
@@ -405,7 +447,7 @@ public class TextEntryManager {
         String rawKeywords = current.getWords();
         learnUtterance(text);
         if (mContext != null) {
-            BolnaManager.getInstance().triggerOutboundCall(mContext, text, rawKeywords, language, null);
+            BolnaManager.getInstance().triggerOutboundCall(mContext, text, rawKeywords, language, null, callTone());
         }
     }
 
@@ -436,6 +478,7 @@ public class TextEntryManager {
         current.clearAll();
         wordPredictions.clear();
         keyboardData.finished = false;
+        chosenTone = null;
         mode = 1;
         currentPage = 1;
         updateDisplays();

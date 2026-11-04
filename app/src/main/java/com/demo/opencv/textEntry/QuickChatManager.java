@@ -2,6 +2,7 @@ package com.demo.opencv.textEntry;
 import android.content.Context;
 import android.text.TextUtils;
 
+import com.demo.opencv.AI.SosRequester;
 import com.demo.opencv.R;
 import com.demo.opencv.personal.PersonalLexicon;
 
@@ -20,6 +21,9 @@ public class QuickChatManager {
     private String[] myPhrases = new String[0]; // fixed while the page is open so entries do not move under the user's gaze
     private String language = "English";
     private HinglishDetector hinglishDetector = HinglishDetector.get(null);
+    private SosRequester sosRequester; // offers an SOS call after an emergency phrase, confirmed on the Yes/No screen
+    static final int MEDICAL_MODE = 5;
+    static final int[] SOS_PHRASES = {2, 4}; // "I feel extreme pain.", "I need to go to the hospital."
     String[] modeStrings = {
             String.valueOf(R.string.QuickChat_MyPhrases),
             String.valueOf(R.string.QuickChat_Category1),
@@ -98,6 +102,16 @@ public class QuickChatManager {
         mode = MY_PHRASES_MODE;
     }
 
+    public void setSosRequester(SosRequester requester) {
+        this.sosRequester = requester;
+    }
+
+    static boolean offersSos(int mode, int number) {
+        if (mode != MEDICAL_MODE) return false;
+        for (int n : SOS_PHRASES) if (n == number) return true;
+        return false;
+    }
+
     public void setLanguage(String language) {
         if (language != null) this.language = language;
     }
@@ -129,7 +143,8 @@ public class QuickChatManager {
             }
         }
         if (data != null && !data.isEmpty()) {
-            speak(data);
+            speak(data); // always said in the room first, offline
+            if (sosRequester != null && offersSos(mode, number)) sosRequester.requestSos(data);
         }
     }
 

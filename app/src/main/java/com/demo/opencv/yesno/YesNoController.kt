@@ -37,6 +37,12 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
     }
     private var openedAtMs = 0L
     private var answered = false
+    private var onAnswer: AnswerListener? = null
+
+    /** Told the patient's answer, after it is spoken: phone it back, or go ahead with an SOS. */
+    fun interface AnswerListener {
+        fun onAnswer(answer: Answer)
+    }
 
     @Volatile
     var isOpen = false
@@ -47,9 +53,17 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         activity.onBackPressedDispatcher.addCallback(activity, backToClose)
     }
 
-    /** Main thread. [question] is shown between the two answers. */
-    fun open(question: String) {
-        if (isOpen) return
+    /**
+     * Main thread. [question] is shown between the two answers. A question that arrives while another is
+     * open replaces it (a caregiver's question on a call matters more than an old one on screen).
+     */
+    @JvmOverloads
+    fun open(question: String, listener: AnswerListener? = null) {
+        if (isOpen) {
+            if (listener == null) return
+            close()
+        }
+        onAnswer = listener
         presenter.setGazeInputPaused(true) // the look that answers must not also type or pick a phrase
         answered = false
         openedAtMs = SystemClock.elapsedRealtime()
@@ -63,6 +77,7 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
     fun close() {
         if (!isOpen) return
         isOpen = false
+        onAnswer = null
         main.removeCallbacks(closeTask)
         main.removeCallbacks(noAnswerTask)
         backToClose.isEnabled = false
@@ -93,6 +108,13 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         main.removeCallbacks(noAnswerTask)
         overlay.showResult(answer)
         presenter.speakPatientText(activity.getString(if (answer == Answer.YES) R.string.YesNo_Yes else R.string.YesNo_No))
+        val listener = onAnswer
+        onAnswer = null
+        try {
+            listener?.onAnswer(answer)
+        } catch (e: Exception) {
+            Log.w(TAG, "answer listener failed", e)
+        }
         main.postDelayed(closeTask, RESULT_MS)
     }
 
