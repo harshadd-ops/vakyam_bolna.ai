@@ -63,6 +63,7 @@
     <string name="TextEntry_Generating">Generating</string>
     <string name="TextEntry_Back">Back</string>
     <string name="TextEntry_Speak">Speak</string>
+    <string name="TextEntry_CallBolna">Call via Bolna</string>
     <string name="TextEntry_HintTyped">Letters you choose appear here</string>
     <string name="TextEntry_HintSentence">Your sentence appears here</string>
     <string name="TextEntry_HeardContext">Heard: %1$s</string>

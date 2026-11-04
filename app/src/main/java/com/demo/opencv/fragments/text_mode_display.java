@@ -154,6 +154,8 @@ public class text_mode_display extends Fragment {
 
         TextView speakBtn = view.findViewById(R.id.speakButton);
         if (speakBtn != null) finishedScreenTexts.add(speakBtn);
+        TextView callBolnaBtn = view.findViewById(R.id.callBolnaButton);
+        if (callBolnaBtn != null) finishedScreenTexts.add(callBolnaBtn);
         TextView backBtn = view.findViewById(R.id.backButton);
         if (backBtn != null) finishedScreenTexts.add(backBtn);
         finishBox = view.findViewById(R.id.finishBox);
@@ -163,6 +165,8 @@ public class text_mode_display extends Fragment {
 
         ImageView speakImg = view.findViewById(R.id.speakButtonImage);
         if (speakImg != null) finishedScreenImages.add(speakImg);
+        ImageView callBolnaImg = view.findViewById(R.id.callBolnaButtonImage);
+        if (callBolnaImg != null) finishedScreenImages.add(callBolnaImg);
         ImageView backImg = view.findViewById(R.id.backButtonImage);
         if (backImg != null) finishedScreenImages.add(backImg);
         toggleFinishedScreen(false); // closed finished screen
@@ -199,6 +203,7 @@ public class text_mode_display extends Fragment {
 
         // add click listeners for finished screen
         if (speakBtn != null) speakBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(1));
+        if (callBolnaBtn != null) callBolnaBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(2));
         if (backBtn != null) backBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(5));
 
         for (int i = 0; i < Math.min(6, keyboardOptions.size()); i++) { // add click listeners for the eye gesture buttons

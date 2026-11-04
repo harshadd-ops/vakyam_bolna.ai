@@ -382,9 +382,23 @@
         android:translationZ="22dp"
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/backButton"
+        app:layout_constraintEnd_toStartOf="@id/callBolnaButton"
         app:layout_constraintStart_toStartOf="@id/finishBox"
         app:layout_constraintTop_toBottomOf="@id/finishBox" />
+
+    <TextView
+        android:id="@+id/callBolnaButton"
+        style="@style/Vk.PillTile"
+        android:layout_height="68dp"
+        android:layout_marginStart="@dimen/vk_half_gutter"
+        android:layout_marginEnd="@dimen/vk_half_gutter"
+        android:text="@string/TextEntry_CallBolna"
+        android:translationZ="22dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/speakButton"
+        app:layout_constraintEnd_toStartOf="@id/backButton"
+        app:layout_constraintStart_toEndOf="@id/speakButton"
+        app:layout_constraintTop_toTopOf="@id/speakButton" />
 
     <TextView
         android:id="@+id/backButton"
@@ -397,7 +411,7 @@
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="@id/speakButton"
         app:layout_constraintEnd_toEndOf="@id/finishBox"
-        app:layout_constraintStart_toEndOf="@id/speakButton"
+        app:layout_constraintStart_toEndOf="@id/callBolnaButton"
         app:layout_constraintTop_toTopOf="@id/speakButton" />
 
     <ImageView
@@ -410,6 +424,17 @@
         app:layout_constraintBottom_toBottomOf="@id/speakButton"
         app:layout_constraintStart_toStartOf="@id/speakButton"
         app:layout_constraintTop_toTopOf="@id/speakButton" />
+
+    <ImageView
+        android:id="@+id/callBolnaButtonImage"
+        style="@style/Vk.Badge"
+        android:layout_marginStart="@dimen/vk_badge_inset"
+        android:src="@drawable/ic_gaze_right"
+        android:translationZ="25dp"
+        android:visibility="invisible"
+        app:layout_constraintBottom_toBottomOf="@id/callBolnaButton"
+        app:layout_constraintStart_toStartOf="@id/callBolnaButton"
+        app:layout_constraintTop_toTopOf="@id/callBolnaButton" />
 
     <ImageView
         android:id="@+id/backButtonImage"

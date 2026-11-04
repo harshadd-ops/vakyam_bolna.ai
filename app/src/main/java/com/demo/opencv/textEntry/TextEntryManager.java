@@ -9,6 +9,7 @@ import android.util.Log;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
+import com.demo.opencv.AI.BolnaManager;
 import com.demo.opencv.AI.GeminiManager;
 import com.demo.opencv.BuildConfig;
 import com.demo.opencv.UserDataManager;
@@ -168,8 +169,9 @@ public class TextEntryManager {
     void finishedMode(int selection) { // when the user finished text entry
         switch (selection) {
             case 1 -> utterText(); // speak text
+            case 2 -> callViaBolna(); // call remote caregiver via Bolna V2 Envoy
             case 5 -> keyboardData.finished = false; // return to typing
-            default -> {} // selection 2 (formerly upload) and other inputs are safe no-ops
+            default -> {} // other inputs are safe no-ops
         }
     }
 
@@ -396,6 +398,15 @@ public class TextEntryManager {
         speak(text);
         learnUtterance(text);
         TypingTest.onSpoken(text, LLMEnabled ? TypingTest.MODE_GAZE_LLM : TypingTest.MODE_GAZE_AMBIGUOUS);
+    }
+
+    void callViaBolna() {
+        String text = LLMEnabled ? current.Sentence : current.getWords();
+        String rawKeywords = current.getWords();
+        learnUtterance(text);
+        if (mContext != null) {
+            BolnaManager.getInstance().triggerOutboundCall(mContext, text, rawKeywords, language, null);
+        }
     }
 
     // The voice follows the sentence: Hinglish is spoken by the Hindi voice even with Language = English.
