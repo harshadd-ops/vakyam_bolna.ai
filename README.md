@@ -741,6 +741,19 @@ it can be tested on the JVM in milliseconds.
 
 ---
 
+## Building with Bolna
+
+When the caregiver is in another room or away from home, the phone's local speaker is not enough. Vakyam pairs its offline on-device gaze pipeline with [Bolna](https://www.bolna.ai/) (POST /v2/agent, POST /call, GET /executions/{id}) so a user can place and answer real phone calls by eye:
+
+- **Phone calls by eye** ([BolnaManager.kt](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [TextEntryManager.java](app/src/main/java/com/demo/opencv/textEntry/TextEntryManager.java)): On the Finish screen, looking **Right (selection == 2)** triggers BolnaManager.triggerOutboundCall(), dialing the caregiver over Plivo/Exotel and speaking the Gemma-expanded sentence in natural Hinglish or English using Sarvam's ulbul:v3 voice and saaras:v4 transcriber.
+- **Bi-directional caregiver replies on screen** ([BolnaManager.kt](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [YesNoOverlay.kt](app/src/main/java/com/demo/opencv/yesno/YesNoOverlay.kt)): When the caregiver asks a Yes/No follow-up question on the call, Bolna's post-call extraction routes caregiver_question_for_patient into MainActivity.onSentenceForPatient(), opening the full-screen YesNoOverlay so the patient answers **YES** (Look Left) or **NO** (Look Right) in a single glance.
+- **Sub-300ms turn-taking and interruption handling**: Because eye typing takes 6-8 seconds per sentence, BolnaManager.buildCallPayloadJson() pre-loads user_data with patient_sentence, aw_keywords, urgency_level, and recent phrases from [PersonalLexicon.kt](app/src/main/java/com/demo/opencv/personal/PersonalLexicon.kt), while endpointing: 300, incremental_delay: 100, and 
+umber_of_words_for_interruption: 2 keep the phone conversation natural.
+- **SOS by eye & human handoff**: BolnaManager.detectUrgencyLevel() classifies critical medical utterances (CRITICAL / ELEVATED / NORMAL) and configures Bolna's 	ransfer_call function tool for warm handoff to family or an emergency doctor.
+- **Tone from the face & 10+ Indian languages**: BolnaManager.resolveFacialTone() maps facial expression and urgency into URGENT, WARM, or CALM delivery, and BolnaManager.resolveIsoLanguageCode() maps across 11 Indian languages supported by Bolna and Sarvam (hi, mr, 	a, 	e, n, gu, kn, ml, pa, od, en).
+
+---
+
 ## Documentation
 
 - User manual: [docs/user-manual.pdf](docs/user-manual.pdf)
