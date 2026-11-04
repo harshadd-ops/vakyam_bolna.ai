@@ -2,13 +2,13 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_selected="true">
         <shape>
-            <solid android:color="@color/vk_canvas" />
+            <solid android:color="@color/vk_tab_selected" />
             <corners android:radius="@dimen/vk_radius_pill" />
         </shape>
     </item>
     <item android:state_pressed="true">
         <shape>
-            <solid android:color="@color/vk_accent" />
+            <solid android:color="@color/vk_track" />
             <corners android:radius="@dimen/vk_radius_pill" />
         </shape>
     </item>

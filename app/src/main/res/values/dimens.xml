@@ -14,7 +14,7 @@
     <dimen name="vk_radius_tile">20dp</dimen>
     <dimen name="vk_radius_box">14dp</dimen>
     <dimen name="vk_radius_pill">22dp</dimen>
-    <dimen name="vk_outline">1.5dp</dimen>
+    <dimen name="vk_outline">1dp</dimen>
     <dimen name="vk_outline_focus">4dp</dimen>
 
     <!-- Direction badge on each gaze tile. -->

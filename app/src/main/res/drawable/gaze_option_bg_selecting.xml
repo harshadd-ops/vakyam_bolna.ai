@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Being chosen: a faint orange glow and a thin orange ring. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/vk_key_selecting" />
-    <stroke android:width="@dimen/vk_outline_focus" android:color="@color/vk_ink" />
+    <stroke android:width="2dp" android:color="@color/vk_brand_orange" />
     <corners android:radius="@dimen/vk_radius_tile" />
     <padding android:left="0dp" android:top="0dp" android:right="0dp" android:bottom="0dp" />
 </shape>

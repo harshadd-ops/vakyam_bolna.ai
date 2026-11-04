@@ -1,5 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="@color/vk_key_alt"/>
-    <stroke android:width="@dimen/vk_outline" android:color="@color/vk_outline" />
+    <solid android:color="@color/vk_key_alt" />
+    <stroke android:width="@dimen/vk_outline" android:color="@color/vk_hairline" />
 </shape>

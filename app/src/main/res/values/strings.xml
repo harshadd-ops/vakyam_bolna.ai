@@ -197,7 +197,7 @@
     <string name="Bolna_BindInbound">Bind incoming number</string>
     <string name="Bolna_TestCall">Test call</string>
     <string name="Bolna_TestSos">Test SOS</string>
-    <string name="Bolna_SimQuestion">Simulate caregiver question</string>
-    <string name="Bolna_SimInbound">Simulate incoming call</string>
+    <string name="Bolna_SimQuestion">Demo question</string>
+    <string name="Bolna_SimInbound">Demo incoming</string>
     <string name="Bolna_StatusReady">Bolna: ready</string>
 </resources>

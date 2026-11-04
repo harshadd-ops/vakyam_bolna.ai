@@ -448,7 +448,7 @@ public class dev_mode_display extends Fragment {
         void clearSensorSimulations();
     }
 
-    private static final int SIM_ON_COLOR = 0xFF9A5A36;
+    private static final int SIM_ON_COLOR = 0xFF5A2E12;
 
     private void styleSimButton(Button button, boolean on) {
         if (button == null) return;

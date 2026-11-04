@@ -1,16 +1,20 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. Colours follow values/colors.xml (and values-night/colors.xml). -->
+    <!-- Base application theme. One dark palette (values/colors.xml); night mode is forced in UserDataManager. -->
     <style name="Theme.OpenCV" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/vk_accent</item>
         <item name="colorPrimaryVariant">@color/vk_chrome</item>
         <item name="colorOnPrimary">@color/vk_on_chrome</item>
-        <item name="colorSecondary">@color/vk_accent</item>
+        <item name="colorSecondary">@color/vk_brand_orange</item>
         <item name="colorSecondaryVariant">@color/vk_chrome</item>
-        <item name="colorOnSecondary">@color/vk_on_chrome</item>
+        <item name="colorOnSecondary">@color/vk_tab_selected_text</item>
         <item name="colorAccent">@color/vk_accent</item>
         <item name="android:windowBackground">@color/vk_canvas</item>
         <item name="android:statusBarColor">@color/vk_chrome</item>
         <item name="android:navigationBarColor">@color/vk_chrome</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorControlActivated">@color/vk_brand_orange</item>
+        <item name="android:textColorPrimary">@color/vk_ink</item>
+        <item name="android:textColorSecondary">@color/vk_ink_soft</item>
         <item name="materialButtonStyle">@style/Vk.Button</item>
         <item name="android:buttonStyle">@style/Vk.Button</item>
     </style>
@@ -28,8 +32,10 @@
         <item name="android:paddingEnd">@dimen/vk_space_xl</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="cornerRadius">@dimen/vk_radius_box</item>
+        <item name="cornerRadius">@dimen/vk_radius_pill</item>
         <item name="backgroundTint">@color/vk_accent</item>
+        <item name="strokeColor">@color/vk_hairline</item>
+        <item name="strokeWidth">1dp</item>
         <item name="android:textColor">@color/vk_on_chrome</item>
     </style>
 
