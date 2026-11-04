@@ -4,54 +4,85 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.widget.Toast
-import com.demo.opencv.MainActivity
 import com.demo.opencv.UserDataManager
 import com.demo.opencv.personal.PersonalLexicon
-import com.demo.opencv.textEntry.HinglishDetector
-import com.demo.opencv.yesno.YesNoQuestion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
-import java.nio.charset.StandardCharsets
+import java.io.IOException
+import java.net.ConnectException
+import java.net.UnknownHostException
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * Outbound Caregiver Voice AI Envoy powered by the Bolna.ai V2 API.
+ * Vakyam's voice beyond the room, through Bolna (https://api.bolna.ai).
  *
- * Architectural boundaries (Svadharma / Durga / Kshema):
- * - Room-local AAC speech (`AudioManager.java`) and on-device `GemmaManager.kt` remain 100% offline.
- * - `BolnaManager` is invoked ONLY when the patient explicitly triggers remote telephony outreach
- *   (e.g., Right Gaze `selection == 2` on the Finished screen, or from Caregiver Settings).
- * - Uses Bolna V2 endpoints (`POST https://api.bolna.ai/call` and `GET https://api.bolna.ai/executions/{id}`)
- *   with zero third-party networking dependencies (`HttpURLConnection` + pure-Kotlin RFC-8259 JSON).
+ * Boundaries: in-room speech and Gemma stay on the phone and offline. Nothing here runs unless the user
+ * chooses a call by eye (Finish screen, SOS, answering a caregiver's question) or a caregiver turns on
+ * inbound monitoring or uses the Settings buttons. Only the chosen sentence and a little call context
+ * leave the phone.
+ *
+ * - Provisioning: Outbound + Inbound Envoy agents (`POST`/`PUT /v2/agent`) and their post-call
+ *   extractions (`POST /dispositions/bulk`).
+ * - Calls: `POST /call`, then `GET /executions/{id}` every 2 s, with every status change reported to
+ *   [Listener]s (the call banner, the Yes/No screen).
+ * - SOS: an urgent call with function calling (transfer to family, alert webhook); if the caregiver
+ *   misses it, the emergency contact is dialled directly.
+ * - Inbound: a phone behind CG-NAT cannot take webhooks, so the app polls the Inbound Envoy's executions.
  */
-class BolnaManager private constructor() {
+class BolnaManager internal constructor(
+    private val httpTransport: BolnaTransport = HttpBolnaTransport(),
+    private val poster: (Runnable) -> Unit = defaultPoster(),
+    private val pollIntervalMs: Long = 2_000L,
+    private val inboundIntervalMs: Long = 15_000L,
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
 
-    fun interface CallCallback {
-        fun onResult(result: BolnaCallResult)
+    // ---------------------------------------------------------------- public types
+
+    enum class Phase(val label: String, val live: Boolean) {
+        DIALING("Placing call…", true),
+        QUEUED("Queued", true),
+        RINGING("Ringing", true),
+        IN_PROGRESS("On call", true),
+        WRAPPING_UP("Call ended, reading reply…", true),
+        COMPLETED("Call finished", false),
+        FAILED("Call failed", false),
     }
 
-    data class BolnaCallRequest(
-        val agentId: String,
-        val recipientPhoneNumber: String,
-        val fromPhoneNumber: String? = null,
-        val patientName: String = "Patient",
-        val patientSentence: String,
-        val rawKeywords: String = "",
-        val language: String = "English",
-        val urgencyLevel: String = detectUrgencyLevel(patientSentence),
-        val facialTone: String = resolveFacialTone(null, urgencyLevel),
-        val recentPhrases: List<String> = emptyList(),
-        val overrideVoiceId: String? = null
-    )
+    /** One step of a call, delivered on the main thread. */
+    data class CallUpdate(
+        val kind: BolnaPayloads.CallKind,
+        val inbound: Boolean,
+        val phase: Phase,
+        val executionId: String?,
+        /** Who is being called, or who called. */
+        val otherParty: String?,
+        /** A line for the banner. */
+        val message: String,
+        /** What the other person replied, for the patient's screen. */
+        val reply: String? = null,
+        /** A yes/no question for the patient; the Yes/No screen opens for it. */
+        val questionForPatient: String? = null,
+        /** Where the patient's answer is phoned back. */
+        val answerBackNumber: String? = null,
+        val simulated: Boolean = false,
+        val execution: BolnaExecution? = null,
+    ) {
+        val finished: Boolean get() = !phase.live
+    }
+
+    fun interface Listener {
+        fun onCallUpdate(update: CallUpdate)
+    }
 
     data class BolnaCallResult(
         val success: Boolean,
@@ -60,29 +91,580 @@ class BolnaManager private constructor() {
         val message: String = "",
         val caregiverResponse: String? = null,
         val caregiverQuestionForPatient: String? = null,
-        val transcript: String? = null
+        val transcript: String? = null,
     )
 
-    data class BolnaExecutionStatus(
-        val executionId: String,
-        val status: String,
-        val terminal: Boolean,
-        val transcript: String? = null,
-        val caregiverResponse: String? = null,
-        val caregiverQuestionForPatient: String? = null,
-        val errorMessage: String? = null
-    )
+    fun interface CallCallback {
+        fun onResult(result: BolnaCallResult)
+    }
+
+    data class Outcome(val ok: Boolean, val message: String)
+
+    fun interface OutcomeCallback {
+        fun onOutcome(outcome: Outcome)
+    }
+
+    /** A snapshot of the caregiver's Bolna settings. */
+    data class Config(
+        val apiKey: String,
+        val agentId: String,
+        val inboundAgentId: String = "",
+        val caregiverPhone: String,
+        val emergencyPhone: String = "",
+        val fromPhone: String = "",
+        val patientName: String = "Patient",
+        val callLanguage: String = BolnaCatalog.DEFAULT_LANGUAGE,
+        val voiceId: String = BolnaCatalog.DEFAULT_VOICE,
+        val alertWebhookUrl: String = "",
+        val phoneNumberId: String = "",
+        val replyByCall: Boolean = true,
+        val demoMode: Boolean = false,
+    ) {
+        val agentSettings: BolnaPayloads.AgentSettings
+            get() = BolnaPayloads.AgentSettings(
+                patientName = patientName, languageCode = callLanguage, voiceId = voiceId,
+                emergencyPhone = emergencyPhone.ifBlank { null }, alertWebhookUrl = alertWebhookUrl.ifBlank { null },
+            )
+
+        /** What still has to be filled in before a call can be placed, or null when ready. */
+        fun missingForCall(): String? = when {
+            demoMode -> null
+            apiKey.isBlank() -> "Bolna API key"
+            agentId.isBlank() -> "Outbound agent (tap Provision agents)"
+            BolnaPayloads.normalizePhoneE164(caregiverPhone).isEmpty() -> "Caregiver phone"
+            else -> null
+        }
+    }
+
+    /** Where settings come from and go to; [UserDataManager] in the app, a fake in tests. */
+    interface Store {
+        fun load(): Config
+        fun saveAgentIds(outboundId: String, inboundId: String, fingerprint: String, dispositionsFor: String)
+        fun dispositionsFor(): String
+        fun inboundSeen(): String
+        fun saveInboundSeen(value: String)
+        fun recentPhrases(): List<String> = emptyList()
+    }
+
+    // ---------------------------------------------------------------- state
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val listeners = CopyOnWriteArrayList<Listener>()
+    private val simulatedTransport by lazy { SimulatedBolnaTransport(clock) }
 
-    @Volatile
-    var lastCallResult: BolnaCallResult? = null
+    @Volatile var activeCall: CallUpdate? = null
+        private set
+    @Volatile private var activeJob: Job? = null
+    @Volatile var lastCallResult: BolnaCallResult? = null
+        private set
+    @Volatile var lastUpdate: CallUpdate? = null
         private set
 
+    private var inboundJob: Job? = null
+    private val inboundLiveSeen = HashMap<String, String>() // execution id -> last status reported
+    private var inboundBaselined = false
+
+    fun addListener(listener: Listener) { if (!listeners.contains(listener)) listeners += listener }
+    fun removeListener(listener: Listener) { listeners -= listener }
+
+    fun isCallActive(): Boolean = activeCall != null
+
+    private fun transport(config: Config): BolnaTransport = if (config.demoMode) simulatedTransport else httpTransport
+
+    /** The scripted transport, for the Settings "Simulate incoming call" button. */
+    fun simulator(): SimulatedBolnaTransport = simulatedTransport
+
+    private fun emit(update: CallUpdate) {
+        lastUpdate = update
+        poster(Runnable { for (l in listeners) try { l.onCallUpdate(update) } catch (e: Exception) { Log.w(TAG, "listener failed", e) } })
+    }
+
+    private fun post(block: () -> Unit) = poster(Runnable(block))
+
+    // ---------------------------------------------------------------- provisioning
+
     /**
-     * Triggers an asynchronous outbound Bolna V2 call for the patient's generated sentence.
-     * Safe no-op if `context` is null (e.g., in headless JVM unit tests).
+     * Creates the Outbound and Inbound Envoy agents, or updates them in place, from the current settings,
+     * and creates their post-call extractions once per agent. Saves the agent ids.
+     */
+    suspend fun provisionAgents(store: Store): Outcome {
+        val config = store.load()
+        if (config.apiKey.isBlank() && !config.demoMode) return Outcome(false, "Enter the Bolna API key first.")
+        val t = transport(config)
+        val settings = config.agentSettings
+        val done = store.dispositionsFor().split(',').filter { it.isNotBlank() }.toMutableSet()
+        return try {
+            val outbound = upsertAgent(t, config.apiKey, config.agentId, BolnaPayloads.outboundAgent(settings))
+            if (outbound.first == null) return Outcome(false, "Outbound agent: ${outbound.second}")
+            val inbound = upsertAgent(t, config.apiKey, config.inboundAgentId, BolnaPayloads.inboundAgent(settings))
+            if (inbound.first == null) return Outcome(false, "Inbound agent: ${inbound.second}")
+            val outId = outbound.first!!
+            val inId = inbound.first!!
+            val notes = ArrayList<String>()
+            for ((id, isInbound) in listOf(outId to false, inId to true)) {
+                if (id in done) continue
+                val r = t.request("POST", "/dispositions/bulk", config.apiKey, BolnaJson.write(BolnaPayloads.dispositions(id, isInbound)))
+                if (r.ok) done += id else notes += "extractions for ${if (isInbound) "inbound" else "outbound"} failed (${errorText(r)})"
+            }
+            store.saveAgentIds(outId, inId, settings.fingerprint(), done.joinToString(","))
+            val language = BolnaCatalog.language(config.callLanguage).label
+            val voice = BolnaCatalog.voice(config.voiceId).displayName
+            val tools = buildList {
+                if (BolnaPayloads.normalizePhoneE164(config.emergencyPhone).isNotEmpty()) add("transfer to family")
+                if (config.alertWebhookUrl.isNotBlank()) add("SOS alert")
+            }.ifEmpty { listOf("no SOS tools: add an emergency contact") }
+            Outcome(
+                notes.isEmpty(),
+                "Agents ${outbound.second}/${inbound.second}: $language, voice $voice, ${tools.joinToString(", ")}." +
+                    if (notes.isEmpty()) "" else " Warning: ${notes.joinToString("; ")}",
+            )
+        } catch (e: IOException) {
+            Outcome(false, "Network error: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** (agent id, "created"/"updated") or (null, error). An id that no longer exists is created afresh. */
+    private fun upsertAgent(t: BolnaTransport, apiKey: String, existingId: String, body: Map<String, Any?>): Pair<String?, String> {
+        val json = BolnaJson.write(body)
+        if (existingId.isNotBlank()) {
+            val r = t.request("PUT", "/v2/agent/${existingId.trim()}", apiKey, json)
+            if (r.ok) return existingId.trim() to "updated"
+            if (r.code != 404) return null to errorText(r)
+        }
+        val r = t.request("POST", "/v2/agent", apiKey, json)
+        if (!r.ok) return null to errorText(r)
+        val id = BolnaJson.parseObject(r.body)?.str("agent_id") ?: return null to "no agent_id in reply"
+        return id to "created"
+    }
+
+    /** `GET /v2/agent/{id}`: proves the key and the agent before a demo. */
+    suspend fun verifyConnection(store: Store): Outcome {
+        val config = store.load()
+        if (config.apiKey.isBlank() && !config.demoMode) return Outcome(false, "No API key.")
+        if (config.agentId.isBlank()) return Outcome(false, "No outbound agent yet: tap Provision agents.")
+        return try {
+            val r = transport(config).request("GET", "/v2/agent/${config.agentId}", config.apiKey)
+            if (!r.ok) return Outcome(false, "Agent check failed: ${errorText(r)}")
+            val name = BolnaJson.parseObject(r.body)?.str("agent_name") ?: config.agentId
+            val stale = config.agentSettings.fingerprint() != (store as? FingerprintAware)?.savedFingerprint()
+            Outcome(true, "Connected: $name" + if (stale) " (settings changed: tap Provision agents to apply)" else "")
+        } catch (e: IOException) {
+            Outcome(false, "Network error: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    interface FingerprintAware { fun savedFingerprint(): String }
+
+    /** `POST /inbound/setup`: the Inbound Envoy answers the Bolna number with this id. */
+    suspend fun bindInboundNumber(store: Store): Outcome {
+        val config = store.load()
+        if (config.inboundAgentId.isBlank()) return Outcome(false, "Provision agents first.")
+        val t = transport(config)
+        return try {
+            var numberId = config.phoneNumberId.trim()
+            if (numberId.isEmpty()) {
+                val list = t.request("GET", "/phone-numbers/all", config.apiKey)
+                @Suppress("UNCHECKED_CAST")
+                val numbers = (try { BolnaJson.parse(list.body) } catch (e: BolnaJson.ParseException) { null } as? List<Map<String, Any?>>).orEmpty()
+                if (numbers.size != 1) {
+                    return Outcome(false, if (numbers.isEmpty()) "No phone number on this Bolna account: buy one in the dashboard, then try again."
+                        else "Several numbers: paste one id: " + numbers.joinToString { "${it.str("phone_number")}=${it.str("id")}" })
+                }
+                numberId = numbers[0].str("id").orEmpty()
+            }
+            val r = t.request("POST", "/inbound/setup", config.apiKey,
+                BolnaJson.write(linkedMapOf("agent_id" to config.inboundAgentId, "phone_number_id" to numberId)))
+            if (!r.ok) return Outcome(false, "Inbound setup failed: ${errorText(r)}")
+            val number = BolnaJson.parseObject(r.body)?.str("phone_number") ?: numberId
+            Outcome(true, "Calls to $number are now answered by the Inbound Envoy.")
+        } catch (e: IOException) {
+            Outcome(false, "Network error: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    // ---------------------------------------------------------------- calls
+
+    /** What the patient wants to say on a call. */
+    data class CallSpec(
+        val sentence: String,
+        val rawKeywords: String = "",
+        val typedLanguage: String = "English",
+        val tone: FacialTone? = null,
+        val kind: BolnaPayloads.CallKind = BolnaPayloads.CallKind.MESSAGE,
+        /** Defaults to the caregiver's phone. */
+        val recipient: String? = null,
+    )
+
+    /**
+     * Places a call and follows it to the end. Returns at once; progress goes to [Listener]s and the
+     * final result to [callback] on the main thread. Only one call runs at a time.
+     */
+    fun placeCall(store: Store, spec: CallSpec, callback: CallCallback? = null) {
+        val sentence = spec.sentence.trim()
+        if (sentence.isEmpty() || sentence == GENERATING) {
+            finishEarly(callback, "skipped", "No finished sentence to send yet.")
+            return
+        }
+        val config = store.load()
+        config.missingForCall()?.let {
+            val msg = "Bolna is not set up: $it missing (Settings → Bolna)."
+            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, null, msg))
+            finishEarly(callback, "unconfigured", msg)
+            return
+        }
+        synchronized(this) {
+            if (activeCall != null) {
+                finishEarly(callback, "busy", "A call is already in progress.")
+                return
+            }
+            val recipient = BolnaPayloads.normalizePhoneE164(spec.recipient ?: config.caregiverPhone)
+                .ifEmpty { if (config.demoMode) SIM_RECIPIENT else "" }
+            activeCall = CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, Phase.DIALING.label, simulated = config.demoMode)
+            activeJob = scope.launch {
+                val result = try {
+                    runOutbound(store, config, spec, recipient)
+                } catch (e: Exception) {
+                    Log.e(TAG, "call failed", e)
+                    BolnaCallResult(false, status = "error", message = e.message ?: "Call failed")
+                } finally {
+                    activeCall = null
+                    activeJob = null
+                }
+                lastCallResult = result
+                post { callback?.onResult(result) }
+            }
+        }
+    }
+
+    private fun finishEarly(callback: CallCallback?, status: String, message: String) {
+        val result = BolnaCallResult(false, status = status, message = message)
+        lastCallResult = result
+        if (callback != null) post { callback.onResult(result) }
+    }
+
+    internal suspend fun runOutbound(store: Store, config: Config, spec: CallSpec, recipient: String): BolnaCallResult {
+        val first = dialAndFollow(store, config, spec, recipient)
+        // SOS that nobody picked up: ring the emergency contact directly.
+        val emergency = BolnaPayloads.normalizePhoneE164(config.emergencyPhone)
+        val missed = first.status in setOf("no-answer", "busy", "failed", "canceled", "error", "network-error")
+        if (spec.kind == BolnaPayloads.CallKind.SOS && missed && emergency.isNotEmpty() && emergency != recipient) {
+            emit(CallUpdate(spec.kind, false, Phase.DIALING, null, emergency,
+                "Caregiver did not answer: calling the emergency contact", simulated = config.demoMode))
+            return dialAndFollow(store, config, spec, emergency)
+        }
+        return first
+    }
+
+    private suspend fun dialAndFollow(store: Store, config: Config, spec: CallSpec, recipient: String): BolnaCallResult {
+        val t = transport(config)
+        val sim = t.simulated
+        val urgency = if (spec.kind == BolnaPayloads.CallKind.SOS) BolnaPayloads.URGENCY_CRITICAL else BolnaPayloads.detectUrgencyLevel(spec.sentence)
+        val tone = spec.tone ?: FacialToneEstimator.suggest(FacialToneEstimator.shared.current, urgency)
+        val request = BolnaPayloads.CallRequest(
+            agentId = config.agentId.ifBlank { "sim-agent" },
+            recipientPhoneNumber = recipient,
+            fromPhoneNumber = config.fromPhone.ifBlank { null },
+            patientName = config.patientName,
+            patientSentence = spec.sentence.trim(),
+            rawKeywords = spec.rawKeywords,
+            typedLanguage = spec.typedLanguage,
+            callLanguage = config.callLanguage,
+            urgencyLevel = urgency,
+            tone = tone,
+            recentPhrases = try { store.recentPhrases().take(3) } catch (e: Exception) { emptyList() },
+            kind = spec.kind,
+            voiceIdOverride = if (tone == FacialTone.URGENT) BolnaCatalog.urgentVoiceFor(config.voiceId).id
+                .takeIf { it != BolnaCatalog.voice(config.voiceId).id } else null,
+        )
+        emit(CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, "${Phase.DIALING.label} ${tone.label} tone", simulated = sim))
+
+        val start = postCall(t, config.apiKey, request)
+        if (start.executionId == null) {
+            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, recipient, start.error ?: "Call failed", simulated = sim))
+            return BolnaCallResult(false, status = start.status, message = start.error ?: "Call failed")
+        }
+        val id = start.executionId
+        activeCall = CallUpdate(spec.kind, false, Phase.QUEUED, id, recipient, Phase.QUEUED.label, simulated = sim)
+        emit(activeCall!!)
+
+        val exec = follow(t, config.apiKey, id) { e, phase ->
+            val update = CallUpdate(spec.kind, false, phase, id, recipient, phaseMessage(phase, e), simulated = sim, execution = e)
+            activeCall = update
+            emit(update)
+        }
+        return finish(spec.kind, false, id, recipient, exec, sim, replyNumber = recipient)
+    }
+
+    private data class Start(val executionId: String?, val status: String, val error: String?)
+
+    /**
+     * `POST /call`, retried only when the request cannot have reached Bolna (no connection), when Bolna asks
+     * to wait (429), or without the per-call voice if Bolna rejects it.
+     */
+    private suspend fun postCall(t: BolnaTransport, apiKey: String, request: BolnaPayloads.CallRequest): Start {
+        var req = request
+        var attempt = 0
+        while (true) {
+            attempt++
+            val r = try {
+                t.request("POST", "/call", apiKey, BolnaJson.write(BolnaPayloads.callPayload(req)))
+            } catch (e: IOException) {
+                if ((e is UnknownHostException || e is ConnectException) && attempt < 3) { delay(1_500L * attempt); continue }
+                return Start(null, "network-error", "No connection to Bolna (${e.javaClass.simpleName}). Check the internet.")
+            }
+            if (r.ok) {
+                val id = BolnaJson.parseObject(r.body)?.str("execution_id")
+                return if (id.isNullOrBlank()) Start(null, "invalid", "Bolna did not return a call id.") else Start(id, "queued", null)
+            }
+            if (r.code == 429 && attempt < 3) {
+                val wait = BolnaJson.parseObject(r.body)?.str("retry_after_seconds")?.toLongOrNull() ?: 3L
+                delay(wait.coerceIn(1, 10) * 1_000L)
+                continue
+            }
+            if (r.code == 400 && req.voiceIdOverride != null && r.body.contains("voice", ignoreCase = true)) {
+                req = req.copy(voiceIdOverride = null)
+                continue
+            }
+            return Start(null, "http-${r.code}", "Bolna refused the call: ${errorText(r)}")
+        }
+    }
+
+    /** Polls until the call is over and its extractions are in (or time runs out), reporting each status change. */
+    private suspend fun follow(
+        t: BolnaTransport, apiKey: String, id: String, onPhase: (BolnaExecution, Phase) -> Unit,
+    ): BolnaExecution? {
+        var last: BolnaExecution? = null
+        var lastPhase: Phase? = null
+        var disconnectedAt = 0L
+        val deadline = clock() + MAX_CALL_MS
+        while (clock() < deadline) {
+            delay(pollIntervalMs)
+            val r = try { t.request("GET", "/executions/$id", apiKey) } catch (e: IOException) { continue }
+            if (!r.ok) continue
+            val e = BolnaExecution.parse(r.body)
+            last = e
+            if (e.terminal) return e
+            val phase = phaseFor(e.status)
+            if (phase == Phase.WRAPPING_UP) {
+                if (disconnectedAt == 0L) disconnectedAt = clock()
+                else if (clock() - disconnectedAt > MAX_WRAP_UP_MS) return e // extractions are late; use what we have
+            }
+            if (phase != lastPhase) {
+                lastPhase = phase
+                onPhase(e, phase)
+            }
+        }
+        return last
+    }
+
+    private fun finish(
+        kind: BolnaPayloads.CallKind, inbound: Boolean, id: String, other: String?,
+        e: BolnaExecution?, sim: Boolean, replyNumber: String?,
+    ): BolnaCallResult {
+        if (e == null || e.failed) {
+            val why = when (e?.status) {
+                null -> "Lost track of the call"
+                "no-answer" -> "No answer"
+                "busy" -> "Line busy"
+                "balance-low" -> "Bolna balance too low"
+                "stopped", "canceled", "cancelled" -> "Call stopped"
+                else -> e.errorMessage ?: "Call ${e.status}"
+            }
+            emit(CallUpdate(kind, inbound, Phase.FAILED, id, other, why, simulated = sim, execution = e))
+            return BolnaCallResult(false, id, e?.status ?: "unknown", why, transcript = e?.transcript)
+        }
+        val reply = e.replyForPatient()
+        val question = if (kind == BolnaPayloads.CallKind.REPLY) null else e.caregiverQuestionForPatient
+        val who = if (inbound) e.callerName ?: e.fromNumber ?: "Caller" else "Caregiver"
+        val message = when {
+            reply != null -> "$who: $reply"
+            e.transferred -> "Call transferred to the emergency contact."
+            else -> "Call finished."
+        }
+        emit(CallUpdate(kind, inbound, Phase.COMPLETED, id, other, message, reply, question,
+            replyNumber ?: e.otherPartyNumber, sim, e))
+        return BolnaCallResult(true, id, e.status, message, e.caregiverResponse ?: reply, question, e.transcript)
+    }
+
+    private fun phaseFor(status: String): Phase = when (status) {
+        "queued", "scheduled", "rescheduled", "prepared" -> Phase.QUEUED
+        "initiated", "ringing" -> Phase.RINGING
+        "in-progress" -> Phase.IN_PROGRESS
+        "call-disconnected" -> Phase.WRAPPING_UP
+        "completed" -> Phase.COMPLETED
+        else -> if (status in BolnaExecution.TERMINAL) Phase.FAILED else Phase.QUEUED
+    }
+
+    private fun phaseMessage(phase: Phase, e: BolnaExecution): String {
+        if (phase == Phase.IN_PROGRESS) {
+            val heard = e.transcript?.lines()?.lastOrNull { it.trim().startsWith("user:", ignoreCase = true) }
+                ?.substringAfter(':')?.trim()
+            if (!heard.isNullOrEmpty()) return "On call · they said: $heard"
+        }
+        return phase.label
+    }
+
+    /** Stops the active call: Bolna can cancel one that is queued; one already ringing ends by itself. */
+    suspend fun stopActiveCall(store: Store): Outcome {
+        val call = activeCall ?: return Outcome(false, "No call in progress.")
+        val id = call.executionId ?: return Outcome(false, "The call is still being placed.")
+        val config = store.load()
+        return try {
+            val r = transport(config).request("POST", "/call/$id/stop", config.apiKey)
+            if (r.ok) Outcome(true, "Call stopped.") else Outcome(false, "Could not stop: ${errorText(r)}")
+        } catch (e: IOException) {
+            Outcome(false, "Network error: ${e.message}")
+        }
+    }
+
+    /** The patient's yes/no answer to a caregiver's question, phoned back to them. */
+    fun sendAnswerBack(store: Store, question: String, yes: Boolean, toNumber: String?, callback: CallCallback? = null) {
+        val config = store.load()
+        val name = config.patientName
+        val answer = if (yes) "YES" else "NO"
+        val sentence = "You asked: \"${question.trim()}\" $name answered $answer, by looking ${if (yes) "left" else "right"} on the screen."
+        placeCall(store, CallSpec(sentence, kind = BolnaPayloads.CallKind.REPLY, recipient = toNumber, tone = FacialTone.CALM), callback)
+    }
+
+    /** Shows a caregiver's question as if it came from a call (Settings test button, no network). */
+    fun simulateCaregiverQuestion(question: String, answerBackNumber: String?) {
+        val q = question.trim().let { if (it.endsWith("?")) it else "$it?" }
+        emit(CallUpdate(BolnaPayloads.CallKind.MESSAGE, false, Phase.COMPLETED, null, answerBackNumber,
+            "Caregiver asks: $q", null, q, answerBackNumber, simulated = true))
+    }
+
+    // ---------------------------------------------------------------- inbound
+
+    /** Starts polling for calls to the patient's number while the app is open. Safe to call repeatedly. */
+    @Synchronized
+    fun startInboundMonitor(store: Store) {
+        if (inboundJob?.isActive == true) return
+        inboundJob = scope.launch {
+            while (isActive) {
+                try { pollInboundOnce(store) } catch (e: Exception) { Log.w(TAG, "inbound poll failed", e) }
+                delay(inboundIntervalMs)
+            }
+        }
+    }
+
+    @Synchronized
+    fun stopInboundMonitor() {
+        inboundJob?.cancel()
+        inboundJob = null
+    }
+
+    /** One look at the Inbound Envoy's recent calls. Calls already there when monitoring starts are not replayed. */
+    internal suspend fun pollInboundOnce(store: Store): Int {
+        val config = store.load()
+        val inboundId = config.inboundAgentId.ifBlank { if (config.demoMode) "sim-inbound" else "" }
+        if (inboundId.isBlank() || (config.apiKey.isBlank() && !config.demoMode)) return 0
+        val t = transport(config)
+        val now = clock()
+        val path = "/v2/agent/$inboundId/executions?call_type=inbound&page_size=10" +
+            "&from=${iso(now - 24 * 3600_000L)}&to=${iso(now + 60_000L)}"
+        val r = try { t.request("GET", path, config.apiKey) } catch (e: IOException) { return 0 }
+        if (!r.ok) return 0
+        val items = BolnaExecution.parseList(r.body)
+        val seen = store.inboundSeen().split(',').filter { it.isNotBlank() }.toMutableList()
+        if (!inboundBaselined) {
+            inboundBaselined = true
+            if (seen.isEmpty()) {
+                for (e in items) if (e.terminal) seen += e.executionId
+                store.saveInboundSeen(seen.takeLast(50).joinToString(","))
+            }
+        }
+        var surfaced = 0
+        for (e in items.asReversed()) { // oldest first
+            if (e.executionId.isBlank() || e.executionId in seen) continue
+            if (!e.terminal) {
+                val phase = phaseFor(e.status)
+                if (inboundLiveSeen[e.executionId] != e.status) {
+                    inboundLiveSeen[e.executionId] = e.status
+                    val who = e.fromNumber ?: "someone"
+                    val msg = if (phase == Phase.WRAPPING_UP) "Call from $who ended, reading their message…"
+                        else "Incoming call from $who: Vakyam is answering for you"
+                    emit(CallUpdate(BolnaPayloads.CallKind.MESSAGE, true, phase, e.executionId, e.fromNumber, msg,
+                        simulated = t.simulated, execution = e))
+                }
+                continue
+            }
+            seen += e.executionId
+            inboundLiveSeen.remove(e.executionId)
+            finish(BolnaPayloads.CallKind.MESSAGE, true, e.executionId, e.fromNumber, e, t.simulated, e.fromNumber)
+            surfaced++
+        }
+        store.saveInboundSeen(seen.takeLast(50).joinToString(","))
+        return surfaced
+    }
+
+    // ---------------------------------------------------------------- app wiring
+
+    /** [Store] over the app's [UserDataManager]. */
+    class AppStore(private val app: UserDataManager) : Store, FingerprintAware {
+        override fun load() = Config(
+            apiKey = app.effectiveBolnaApiKey,
+            agentId = app.bolnaAgentId,
+            inboundAgentId = app.bolnaInboundAgentId,
+            caregiverPhone = app.bolnaCaregiverPhone,
+            emergencyPhone = app.bolnaEmergencyPhone,
+            fromPhone = app.bolnaFromPhone,
+            patientName = app.bolnaPatientName,
+            callLanguage = app.bolnaCallLanguage,
+            voiceId = app.bolnaVoiceId,
+            alertWebhookUrl = app.bolnaAlertWebhookUrl,
+            phoneNumberId = app.bolnaPhoneNumberId,
+            replyByCall = app.isBolnaReplyByCall,
+            demoMode = app.isBolnaDemoMode,
+        )
+
+        override fun saveAgentIds(outboundId: String, inboundId: String, fingerprint: String, dispositionsFor: String) {
+            app.bolnaAgentId = outboundId
+            app.bolnaInboundAgentId = inboundId
+            app.bolnaAgentFingerprint = fingerprint
+            app.bolnaDispositionsFor = dispositionsFor
+        }
+
+        override fun dispositionsFor(): String = app.bolnaDispositionsFor
+        override fun inboundSeen(): String = app.bolnaInboundSeen
+        override fun saveInboundSeen(value: String) { app.bolnaInboundSeen = value }
+        override fun savedFingerprint(): String = app.bolnaAgentFingerprint
+        override fun recentPhrases(): List<String> = try { PersonalLexicon.get(app).phrases(3) } catch (e: Exception) { emptyList() }
+    }
+
+    /** The [Store] for a context, or null without the app's [UserDataManager] (JVM tests). */
+    fun storeFor(context: Context?): Store? = (context?.applicationContext as? UserDataManager)?.let { AppStore(it) }
+
+    /** Runs a suspend action off the main thread and hands its outcome back on it. */
+    fun run(action: suspend () -> Outcome, callback: OutcomeCallback?) {
+        scope.launch {
+            val outcome = try { action() } catch (e: Exception) { Outcome(false, e.message ?: "Failed") }
+            post { callback?.onOutcome(outcome) }
+        }
+    }
+
+    fun provisionAgents(context: Context?, callback: OutcomeCallback?) {
+        val store = storeFor(context) ?: return callback?.onOutcome(Outcome(false, "Not available")) ?: Unit
+        run({ provisionAgents(store) }, callback)
+    }
+
+    fun verifyConnection(context: Context?, callback: OutcomeCallback?) {
+        val store = storeFor(context) ?: return callback?.onOutcome(Outcome(false, "Not available")) ?: Unit
+        run({ verifyConnection(store) }, callback)
+    }
+
+    fun bindInboundNumber(context: Context?, callback: OutcomeCallback?) {
+        val store = storeFor(context) ?: return callback?.onOutcome(Outcome(false, "Not available")) ?: Unit
+        run({ bindInboundNumber(store) }, callback)
+    }
+
+    fun stopActiveCall(context: Context?, callback: OutcomeCallback?) {
+        val store = storeFor(context) ?: return callback?.onOutcome(Outcome(false, "Not available")) ?: Unit
+        run({ stopActiveCall(store) }, callback)
+    }
+
+    /**
+     * The Finish screen's Look Right: calls the caregiver with the sentence. [tone] is the one the user
+     * confirmed; null takes the face's current suggestion.
      */
     @JvmOverloads
     fun triggerOutboundCall(
@@ -90,789 +672,99 @@ class BolnaManager private constructor() {
         sentence: String?,
         rawKeywords: String? = "",
         language: String? = "English",
-        callback: CallCallback? = null
+        callback: CallCallback? = null,
+        tone: FacialTone? = null,
     ) {
-        val cleanSentence = sentence?.trim().orEmpty()
-        if (cleanSentence.isEmpty() || cleanSentence == "Generating...") {
-            val result = BolnaCallResult(
-                success = false,
-                status = "skipped",
-                message = "No completed sentence to send via Bolna."
-            )
+        val clean = sentence?.trim().orEmpty()
+        if (clean.isEmpty() || clean == GENERATING) {
+            if (context != null) emit(CallUpdate(BolnaPayloads.CallKind.MESSAGE, false, Phase.FAILED, null, null,
+                "The sentence is not ready yet: wait for it, then look right again."))
+            val result = BolnaCallResult(false, status = "skipped", message = "No finished sentence to send yet.")
             lastCallResult = result
             callback?.onResult(result)
             return
         }
-
-        if (context == null) {
-            val result = BolnaCallResult(
-                success = false,
-                status = "uninitialized",
-                message = "Context unavailable for Bolna outbound call."
-            )
+        val store = storeFor(context)
+        if (store == null) {
+            val result = BolnaCallResult(false, status = "uninitialized", message = "Context unavailable for Bolna call.")
             lastCallResult = result
             callback?.onResult(result)
             return
         }
+        placeCall(store, CallSpec(clean, rawKeywords.orEmpty(), language ?: "English", tone), callback)
+    }
 
-        val appContext = context.applicationContext
-        val userData = appContext as? UserDataManager
-        val apiKey = userData?.bolnaApiKey?.trim().orEmpty()
-        val agentId = userData?.bolnaAgentId?.trim().orEmpty()
-        val rawPhone = userData?.bolnaCaregiverPhone?.trim().orEmpty()
-        val patientName = userData?.bolnaPatientName?.trim().takeUnless { it.isNullOrEmpty() } ?: "Patient"
+    /** SOS by eye, after the user confirmed it on the Yes/No screen. */
+    @JvmOverloads
+    fun triggerSos(context: Context?, sentence: String?, callback: CallCallback? = null) {
+        val store = storeFor(context) ?: return
+        val config = store.load()
+        val text = sentence?.trim()?.takeUnless { it.isEmpty() || it == GENERATING }
+            ?: "${config.patientName} needs help urgently. Please come now or call a doctor."
+        placeCall(store, CallSpec(text, "SOS", tone = FacialTone.URGENT, kind = BolnaPayloads.CallKind.SOS), callback)
+    }
 
-        if (apiKey.isEmpty() || agentId.isEmpty() || rawPhone.isEmpty()) {
-            val msg = "Bolna Caregiver Envoy not configured. Set API Key, Agent ID & Caregiver Phone in Dev Settings."
-            Log.w(TAG, msg)
-            postToast(context, msg)
-            val result = BolnaCallResult(
-                success = false,
-                status = "unconfigured",
-                message = msg
-            )
-            lastCallResult = result
-            callback?.onResult(result)
-            return
-        }
+    fun sendAnswerBack(context: Context?, question: String, yes: Boolean, toNumber: String?) {
+        val store = storeFor(context) ?: return
+        if (!store.load().replyByCall) return
+        sendAnswerBack(store, question, yes, toNumber, null)
+    }
 
-        val normalizedPhone = normalizePhoneE164(rawPhone)
-        val recentPhrases = try {
-            PersonalLexicon.get(appContext).phrases(3)
-        } catch (e: Exception) {
-            emptyList()
-        }
-
-        val request = BolnaCallRequest(
-            agentId = agentId,
-            recipientPhoneNumber = normalizedPhone,
-            patientName = patientName,
-            patientSentence = cleanSentence,
-            rawKeywords = rawKeywords?.trim().orEmpty(),
-            language = language ?: "English",
-            urgencyLevel = detectUrgencyLevel(cleanSentence),
-            recentPhrases = recentPhrases
-        )
-
-        postToast(context, "Bolna Envoy: Calling caregiver ($normalizedPhone)…")
-
-        scope.launch {
-            val result = executeCallAndPoll(apiKey, request)
-            lastCallResult = result
-            mainHandler.post {
-                if (!result.caregiverQuestionForPatient.isNullOrBlank()) {
-                    triggerCaregiverYesNoQuestion(context, result.caregiverQuestionForPatient)
-                } else if (result.success) {
-                    val summary = result.caregiverResponse?.takeIf { it.isNotBlank() }
-                        ?: "Caregiver call completed (${result.status})."
-                    postToast(context, "Bolna: $summary")
-                } else {
-                    postToast(context, "Bolna: ${result.message}")
-                }
-                callback?.onResult(result)
-            }
+    fun startInboundMonitor(context: Context?) {
+        val store = storeFor(context) ?: return
+        val config = store.load()
+        if ((context?.applicationContext as? UserDataManager)?.isBolnaInboundMonitor == true &&
+            (config.inboundAgentId.isNotBlank() || config.demoMode)) {
+            startInboundMonitor(store)
+        } else {
+            stopInboundMonitor()
         }
     }
 
-    /**
-     * Routes a caregiver Yes/No question directly into Vakyam's gaze-driven YesNoOverlay.
-     */
+    /** Settings test button: shows a caregiver question with no network. */
     fun triggerCaregiverYesNoQuestion(context: Context?, question: String?) {
-        val cleanQuestion = question?.trim().orEmpty()
-        if (context == null || cleanQuestion.isEmpty()) return
-        val normalizedQuestion = if (cleanQuestion.endsWith("?")) cleanQuestion else "$cleanQuestion?"
-        mainHandler.post {
-            val activity = when (context) {
-                is MainActivity -> context
-                else -> null
-            }
-            if (activity != null) {
-                activity.openTextEntry()
-                activity.onSentenceForPatient(normalizedQuestion)
-            } else {
-                postToast(context, "Caregiver asks: $normalizedQuestion")
-            }
-        }
-    }
-
-    private suspend fun executeCallAndPoll(
-        apiKey: String,
-        request: BolnaCallRequest
-    ): BolnaCallResult {
-        val payloadJson = buildCallPayloadJson(request)
-        val initialResponse = try {
-            httpRequest(
-                method = "POST",
-                urlString = "$BASE_URL/call",
-                apiKey = apiKey,
-                bodyJson = payloadJson
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Bolna POST /call failed", e)
-            return BolnaCallResult(
-                success = false,
-                status = "network-error",
-                message = "Bolna call request failed: ${e.message ?: "network error"}"
-            )
-        }
-
-        if (initialResponse.first !in 200..299) {
-            val errMsg = extractJsonString(initialResponse.second, "message")
-                ?: extractJsonString(initialResponse.second, "detail")
-                ?: "HTTP ${initialResponse.first}"
-            return BolnaCallResult(
-                success = false,
-                status = "http-${initialResponse.first}",
-                message = "Bolna API error: $errMsg"
-            )
-        }
-
-        val executionId = extractJsonString(initialResponse.second, "execution_id")
-            ?: extractJsonString(initialResponse.second, "id")
-        val initialStatus = extractJsonString(initialResponse.second, "status") ?: "queued"
-
-        if (executionId.isNullOrBlank()) {
-            return BolnaCallResult(
-                success = false,
-                status = initialStatus,
-                message = "Bolna response missing execution_id"
-            )
-        }
-
-        return pollExecutionUntilCompleted(apiKey, executionId, initialStatus)
-    }
-
-    private suspend fun pollExecutionUntilCompleted(
-        apiKey: String,
-        executionId: String,
-        initialStatus: String
-    ): BolnaCallResult {
-        var lastStatus = initialStatus
-        for (attempt in 1..MAX_POLL_ATTEMPTS) {
-            delay(POLL_INTERVAL_MS)
-            val pollResp = try {
-                httpRequest(
-                    method = "GET",
-                    urlString = "$BASE_URL/executions/$executionId",
-                    apiKey = apiKey,
-                    bodyJson = null
-                )
-            } catch (e: Exception) {
-                Log.w(TAG, "Poll attempt $attempt failed for $executionId", e)
-                continue
-            }
-
-            if (pollResp.first !in 200..299) {
-                continue
-            }
-
-            val parsed = parseExecutionResponse(pollResp.second)
-            lastStatus = parsed.status
-            if (parsed.terminal) {
-                val ok = parsed.status == "completed" || parsed.status == "call-disconnected"
-                return BolnaCallResult(
-                    success = ok,
-                    executionId = executionId,
-                    status = parsed.status,
-                    message = parsed.errorMessage
-                        ?: parsed.caregiverResponse
-                        ?: "Call ${parsed.status}",
-                    caregiverResponse = parsed.caregiverResponse,
-                    caregiverQuestionForPatient = parsed.caregiverQuestionForPatient,
-                    transcript = parsed.transcript
-                )
-            }
-        }
-
-        return BolnaCallResult(
-            success = true,
-            executionId = executionId,
-            status = lastStatus,
-            message = "Call dispatched ($executionId, status: $lastStatus)"
-        )
-    }
-
-    private fun httpRequest(
-        method: String,
-        urlString: String,
-        apiKey: String,
-        bodyJson: String?
-    ): Pair<Int, String> {
-        val url = URL(urlString)
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Authorization", "Bearer $apiKey")
-            setRequestProperty("Accept", "application/json")
-            if (bodyJson != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            }
-        }
-        return try {
-            if (bodyJson != null) {
-                OutputStreamWriter(conn.outputStream, StandardCharsets.UTF_8).use { writer ->
-                    writer.write(bodyJson)
-                    writer.flush()
-                }
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
-            val responseBody = if (stream != null) {
-                BufferedReader(InputStreamReader(stream, StandardCharsets.UTF_8)).use { it.readText() }
-            } else {
-                ""
-            }
-            Pair(code, responseBody)
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun postToast(context: Context?, message: String) {
-        if (context == null) return
-        mainHandler.post {
-            try {
-                Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
-            } catch (ignored: Exception) {
-            }
-        }
+        if (question.isNullOrBlank()) return
+        val number = storeFor(context)?.load()?.caregiverPhone
+        simulateCaregiverQuestion(question, number?.ifBlank { null })
     }
 
     companion object {
         private const val TAG = "BolnaManager"
-        const val BASE_URL = "https://api.bolna.ai"
-        private const val CONNECT_TIMEOUT_MS = 8_000
-        private const val READ_TIMEOUT_MS = 10_000
-        private const val POLL_INTERVAL_MS = 2_500L
-        private const val MAX_POLL_ATTEMPTS = 18
+        const val BASE_URL = HttpBolnaTransport.BASE_URL
+        private const val GENERATING = "Generating..."
+        private const val SIM_RECIPIENT = "+919800000000"
+        private const val MAX_CALL_MS = 6 * 60_000L
+        private const val MAX_WRAP_UP_MS = 90_000L
 
         @Volatile
         private var instance: BolnaManager? = null
 
         @JvmStatic
-        fun getInstance(): BolnaManager {
-            return instance ?: synchronized(this) {
-                instance ?: BolnaManager().also { instance = it }
-            }
+        fun getInstance(): BolnaManager = instance ?: synchronized(this) { instance ?: BolnaManager().also { instance = it } }
+
+        private fun defaultPoster(): (Runnable) -> Unit {
+            val handler = try { Looper.getMainLooper()?.let { Handler(it) } } catch (e: Throwable) { null }
+            return if (handler != null) { r -> handler.post(r) } else { r -> r.run() }
         }
 
-        /**
-         * Normalizes a user-entered phone number into strict E.164 format (`+[country][subscriber]`).
-         * Defaults bare 10-digit Indian mobile numbers (starting with 6-9) to `+91`.
-         */
-        @JvmStatic
-        fun normalizePhoneE164(raw: String?): String {
-            if (raw == null) return ""
-            val trimmed = raw.trim()
-            if (trimmed.isEmpty()) return ""
-
-            val hasLeadingPlus = trimmed.startsWith("+")
-            val digitsOnly = buildString {
-                for (ch in trimmed) {
-                    if (ch.isDigit()) append(ch)
-                }
-            }
-            if (digitsOnly.isEmpty()) return ""
-
-            return when {
-                hasLeadingPlus -> "+$digitsOnly"
-                trimmed.startsWith("00") && digitsOnly.length > 2 -> "+${digitsOnly.substring(2)}"
-                digitsOnly.length == 10 && digitsOnly[0] in '6'..'9' -> "+91$digitsOnly"
-                digitsOnly.length == 11 && digitsOnly[0] == '0' && digitsOnly[1] in '6'..'9' ->
-                    "+91${digitsOnly.substring(1)}"
-                digitsOnly.length == 12 && digitsOnly.startsWith("91") -> "+$digitsOnly"
-                digitsOnly.length == 11 && digitsOnly.startsWith("1") -> "+$digitsOnly"
-                else -> "+$digitsOnly"
-            }
+        internal fun errorText(r: BolnaTransport.Response): String {
+            val obj = BolnaJson.parseObject(r.body)
+            val detail = obj?.get("detail")
+            val text = obj?.str("message")
+                ?: (detail as? String)
+                ?: (detail as? List<*>)?.firstOrNull()?.let { (it as? Map<*, *>)?.get("msg")?.toString() }
+                ?: r.body.take(160).ifBlank { null }
+            return "HTTP ${r.code}" + (text?.let { ": $it" } ?: "")
         }
 
-        /**
-         * Maps Vakyam's language setting and sentence content to Bolna V2 / Sarvam ISO 639-1
-         * language codes across all 11 supported Indian languages ("hi", "mr", "ta", "te",
-         * "bn", "gu", "kn", "ml", "pa", "od", "en").
-         */
-        @JvmStatic
-        @JvmOverloads
-        fun resolveIsoLanguageCode(languageSetting: String?, sentence: String? = null): String {
-            val normalizedSetting = languageSetting?.trim()?.lowercase(Locale.ROOT).orEmpty()
-            when (normalizedSetting) {
-                "hinglish", "hindi", "hi", "hi-in" -> return "hi"
-                "marathi", "mr", "mr-in" -> return "mr"
-                "tamil", "ta", "ta-in" -> return "ta"
-                "telugu", "te", "te-in" -> return "te"
-                "bengali", "bangla", "bn", "bn-in" -> return "bn"
-                "gujarati", "gu", "gu-in" -> return "gu"
-                "kannada", "kn", "kn-in" -> return "kn"
-                "malayalam", "ml", "ml-in" -> return "ml"
-                "punjabi", "pa", "pa-in" -> return "pa"
-                "odia", "oriya", "od", "or", "od-in" -> return "od"
-            }
-            if (!sentence.isNullOrBlank()) {
-                val tokens = sentence.lowercase(Locale.ROOT)
-                    .split(Regex("[^a-z0-9]+"))
-                    .filter { it.isNotEmpty() }
-                if (tokens.any { it in ROMAN_HINGLISH_MARKERS }) {
-                    return "hi"
-                }
-                try {
-                    if (HinglishDetector.get(null).detectText(sentence) == HinglishDetector.HINGLISH) {
-                        return "hi"
-                    }
-                } catch (ignored: Exception) {
-                }
-            }
-            return "en"
-        }
+        private fun iso(ms: Long): String = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
-        /**
-         * Maps ML Kit facial expression (`smilingProb`) and clinical urgency into a voice tone
-         * ("URGENT", "WARM", or "CALM") that shapes the Bolna agent's delivery.
-         */
-        @JvmStatic
-        @JvmOverloads
-        fun resolveFacialTone(smilingProb: Float? = null, urgencyLevel: String? = null): String {
-            if (urgencyLevel?.equals("CRITICAL", ignoreCase = true) == true) {
-                return "URGENT"
-            }
-            if (smilingProb != null && smilingProb >= 0.60f) {
-                return "WARM"
-            }
-            return "CALM"
-        }
-
-        /**
-         * Classifies the urgency of a patient utterance across English and Roman Hinglish.
-         * Returns "CRITICAL", "ELEVATED", or "NORMAL".
-         */
-        @JvmStatic
-        fun detectUrgencyLevel(sentence: String?): String {
-            if (sentence.isNullOrBlank()) return "NORMAL"
-            val tokens = sentence.lowercase(Locale.ROOT)
-                .split(Regex("[^a-z0-9]+"))
-                .filter { it.isNotEmpty() }
-                .toSet()
-
-            if (tokens.any { it in CRITICAL_KEYWORDS }) {
-                return "CRITICAL"
-            }
-            if (tokens.any { it in ELEVATED_KEYWORDS }) {
-                return "ELEVATED"
-            }
-            return "NORMAL"
-        }
-
-        /**
-         * Builds the Bolna V2 `POST /call` request payload JSON.
-         *
-         * Strictly enforces the Bolna V2 OpenAPI `agent_data` `oneOf` constraint:
-         * - Either `{"language": "hi"|"en"|...}` OR `{"voice_id": "..."}` — never both simultaneously.
-         */
-        @JvmStatic
-        fun buildCallPayloadJson(request: BolnaCallRequest): String {
-            val normalizedRecipient = normalizePhoneE164(request.recipientPhoneNumber)
-            val normalizedFrom = request.fromPhoneNumber?.takeIf { it.isNotBlank() }?.let { normalizePhoneE164(it) }
-            val isoLanguage = resolveIsoLanguageCode(request.language, request.patientSentence)
-            val recentJoined = request.recentPhrases
-                .map { it.trim() }
-                .filter { it.isNotEmpty() }
-                .joinToString(" | ")
-
-            val sb = StringBuilder()
-            sb.append("{")
-            sb.append("\"agent_id\":").append(quoteJson(request.agentId.trim())).append(",")
-            sb.append("\"recipient_phone_number\":").append(quoteJson(normalizedRecipient)).append(",")
-            if (!normalizedFrom.isNullOrEmpty()) {
-                sb.append("\"from_phone_number\":").append(quoteJson(normalizedFrom)).append(",")
-            }
-
-            // user_data object injected into Bolna V2 agent prompt template variables
-            sb.append("\"user_data\":{")
-            sb.append("\"patient_name\":").append(quoteJson(request.patientName.ifBlank { "Patient" })).append(",")
-            sb.append("\"patient_sentence\":").append(quoteJson(request.patientSentence.trim())).append(",")
-            sb.append("\"raw_keywords\":").append(quoteJson(request.rawKeywords.trim())).append(",")
-            sb.append("\"urgency_level\":").append(quoteJson(request.urgencyLevel.ifBlank { "NORMAL" })).append(",")
-            sb.append("\"facial_tone\":").append(quoteJson(request.facialTone.ifBlank { "CALM" })).append(",")
-            sb.append("\"language\":").append(quoteJson(request.language.ifBlank { "English" })).append(",")
-            sb.append("\"recent_phrases\":").append(quoteJson(recentJoined)).append(",")
-            sb.append("\"app_source\":").append(quoteJson("Vakyam_AAC_v2"))
-            sb.append("},")
-
-            // agent_data object strictly obeying Bolna V2 OpenAPI oneOf: language OR voice_id
-            sb.append("\"agent_data\":{")
-            val customVoice = request.overrideVoiceId?.trim().orEmpty()
-            if (customVoice.isNotEmpty()) {
-                sb.append("\"voice_id\":").append(quoteJson(customVoice))
-            } else {
-                sb.append("\"language\":").append(quoteJson(isoLanguage))
-            }
-            sb.append("}")
-
-            sb.append("}")
-            return sb.toString()
-        }
-
-        /**
-         * Builds the Bolna V2 `POST /v2/agent` provisioning payload JSON.
-         * Uses the V2 2D `toolchain.pipelines` array (`[["transcriber", "llm", "synthesizer"]]`),
-         * Sarvam `saaras:v4` ASR, Sarvam `bulbul:v3` Indian TTS (with required `voice`, `voice_id`,
-         * `model`, and ISO-639-1 `language`), sub-300ms interruption handling, and optional
-         * `transfer_call` human handoff for SOS escalation.
-         */
-        @JvmStatic
-        @JvmOverloads
-        fun buildV2AgentConfigJson(
-            agentName: String = "Vakyam_ALS_Caregiver_Envoy",
-            webhookUrl: String? = null,
-            sarvamVoiceId: String = "simran",
-            sarvamVoiceName: String = "Simran",
-            sarvamModel: String = "bulbul:v3",
-            transferPhoneNumber: String? = null
-        ): String {
-            val systemPrompt = "You are the Vakyam Caregiver Envoy calling on behalf of ALS patient {patient_name}. " +
-                "Urgency level: {urgency_level}. Facial expression tone: {facial_tone}. " +
-                "The patient composed this message using eye-gaze: \"{patient_sentence}\" (keywords: \"{raw_keywords}\"). " +
-                "Deliver the message clearly in the caregiver's preferred language ({language} / Hindi / English) matching the {facial_tone} tone. " +
-                "Confirm when they can assist, and if the caregiver wants to ask the patient a Yes/No question, " +
-                "capture that exact Yes/No question for the patient's eye-gaze screen."
-
-            val welcomeMessage = "Namaste, this is Vakyam calling on behalf of {patient_name}. " +
-                "Urgency is {urgency_level}. {patient_name} says: {patient_sentence}."
-
-            val extractionPrompt = "Extract JSON fields: " +
-                "caregiver_response (brief summary of caregiver's reply), " +
-                "caregiver_eta_minutes (integer or null), and " +
-                "caregiver_question_for_patient (exact Yes/No question the caregiver wants to ask the patient, or null if none)."
-
-            val sb = StringBuilder()
-            sb.append("{")
-            sb.append("\"agent_config\":{")
-            sb.append("\"agent_name\":").append(quoteJson(agentName)).append(",")
-            sb.append("\"agent_type\":\"other\",")
-            sb.append("\"agent_welcome_message\":").append(quoteJson(welcomeMessage)).append(",")
-            if (!webhookUrl.isNullOrBlank()) {
-                sb.append("\"webhook_url\":").append(quoteJson(webhookUrl.trim())).append(",")
-            }
-            sb.append("\"tasks\":[")
-            sb.append("{")
-            sb.append("\"task_type\":\"conversation\",")
-            sb.append("\"toolchain\":{")
-            sb.append("\"execution\":\"sequential\",")
-            sb.append("\"pipelines\":[[\"transcriber\",\"llm\",\"synthesizer\"]]")
-            sb.append("},")
-            sb.append("\"tools_config\":{")
-            sb.append("\"input\":{\"format\":\"wav\",\"provider\":\"plivo\"},")
-            sb.append("\"output\":{\"format\":\"wav\",\"provider\":\"plivo\"},")
-            sb.append("\"transcriber\":{")
-            sb.append("\"provider\":\"sarvam\",")
-            sb.append("\"model\":\"saaras:v4\",")
-            sb.append("\"language\":\"hi\",")
-            sb.append("\"stream\":true,")
-            sb.append("\"endpointing\":300")
-            sb.append("},")
-            sb.append("\"llm_agent\":{")
-            sb.append("\"agent_type\":\"simple_llm_agent\",")
-            sb.append("\"agent_flow_type\":\"streaming\",")
-            sb.append("\"llm_config\":{")
-            sb.append("\"provider\":\"openai\",")
-            sb.append("\"family\":\"openai\",")
-            sb.append("\"model\":\"gpt-4o-mini\",")
-            sb.append("\"temperature\":0.2,")
-            sb.append("\"max_tokens\":160")
-            sb.append("}")
-            sb.append("},")
-            sb.append("\"synthesizer\":{")
-            sb.append("\"provider\":\"sarvam\",")
-            sb.append("\"stream\":true,")
-            sb.append("\"buffer_size\":150,")
-            sb.append("\"audio_format\":\"wav\",")
-            sb.append("\"provider_config\":{")
-            sb.append("\"voice\":").append(quoteJson(sarvamVoiceName)).append(",")
-            sb.append("\"voice_id\":").append(quoteJson(sarvamVoiceId)).append(",")
-            sb.append("\"model\":").append(quoteJson(sarvamModel)).append(",")
-            sb.append("\"language\":\"hi\",")
-            sb.append("\"speed\":1.0")
-            sb.append("}")
-            sb.append("}")
-            if (!transferPhoneNumber.isNullOrBlank()) {
-                val normalizedTransfer = normalizePhoneE164(transferPhoneNumber)
-                sb.append(",\"api_tools\":{")
-                sb.append("\"tools\":[{")
-                sb.append("\"type\":\"function\",")
-                sb.append("\"function\":{")
-                sb.append("\"name\":\"transfer_call\",")
-                sb.append("\"description\":\"Warm-transfers the call to family or emergency doctor during an SOS crisis\",")
-                sb.append("\"key\":\"transfer_call\",")
-                sb.append("\"pre_call_message\":\"Main abhi emergency family number ko call par jod rahi hoon.\"")
-                sb.append("}")
-                sb.append("}],")
-                sb.append("\"tools_params\":{")
-                sb.append("\"transfer_call\":{")
-                sb.append("\"call_transfer_number\":").append(quoteJson(normalizedTransfer))
-                sb.append("}")
-                sb.append("}")
-                sb.append("}")
-            }
-            sb.append("},")
-            sb.append("\"task_config\":{")
-            sb.append("\"hangup_after_silence\":8,")
-            sb.append("\"incremental_delay\":100,")
-            sb.append("\"number_of_words_for_interruption\":2,")
-            sb.append("\"call_terminate\":90,")
-            sb.append("\"backchanneling\":false")
-            sb.append("}")
-            sb.append("},")
-            sb.append("{\"task_type\":\"summarization\"},")
-            sb.append("{")
-            sb.append("\"task_type\":\"extraction\",")
-            sb.append("\"tools_config\":{")
-            sb.append("\"llm_agent\":{")
-            sb.append("\"llm_config\":{")
-            sb.append("\"model\":\"gpt-4o-mini\",")
-            sb.append("\"extraction_details\":").append(quoteJson(extractionPrompt))
-            sb.append("}")
-            sb.append("}")
-            sb.append("}")
-            sb.append("}")
-            sb.append("]")
-            sb.append("},")
-            sb.append("\"agent_prompts\":{")
-            sb.append("\"task_1\":{")
-            sb.append("\"system_prompt\":").append(quoteJson(systemPrompt))
-            sb.append("}")
-            sb.append("}")
-            sb.append("}")
-            return sb.toString()
-        }
-
-        /**
-         * Parses a Bolna V2 `GET /executions/{execution_id}` JSON payload.
-         *
-         * Handles the Bolna V2 lifecycle where `"call-disconnected"` is non-terminal while
-         * post-call extraction is still running (`extracted_data == null`), and transitions
-         * to `"completed"` once `extracted_data` is populated.
-         */
-        @JvmStatic
-        fun parseExecutionResponse(rawJson: String): BolnaExecutionStatus {
-            val trimmed = rawJson.trim()
-            if (trimmed.isEmpty()) {
-                return BolnaExecutionStatus(
-                    executionId = "",
-                    status = "unknown",
-                    terminal = false,
-                    errorMessage = "Empty execution response"
-                )
-            }
-
-            val executionId = extractJsonString(trimmed, "id")
-                ?: extractJsonString(trimmed, "execution_id")
-                ?: ""
-            val status = (extractJsonString(trimmed, "status") ?: "unknown").lowercase(Locale.ROOT)
-            val transcript = extractJsonString(trimmed, "transcript")
-            val errorMsg = extractJsonString(trimmed, "error_message")
-            val extractedDataObj = extractJsonObject(trimmed, "extracted_data")
-
-            val caregiverResponse = if (extractedDataObj != null) {
-                extractJsonString(extractedDataObj, "caregiver_response")
-                    ?: extractJsonString(extractedDataObj, "summary")
-            } else {
-                extractJsonString(trimmed, "summary")
-            }
-
-            val rawExtractedQuestion = if (extractedDataObj != null) {
-                extractJsonString(extractedDataObj, "caregiver_question_for_patient")
-            } else {
-                null
-            }
-
-            val caregiverQuestion = extractCaregiverYesNoQuestion(rawExtractedQuestion, transcript)
-
-            val isTerminal = when (status) {
-                "completed" -> true
-                "call-disconnected" -> extractedDataObj != null
-                "failed", "error", "no-answer", "busy", "canceled", "cancelled", "balance-low", "stopped" -> true
-                else -> false
-            }
-
-            return BolnaExecutionStatus(
-                executionId = executionId,
-                status = status,
-                terminal = isTerminal,
-                transcript = transcript,
-                caregiverResponse = caregiverResponse,
-                caregiverQuestionForPatient = caregiverQuestion,
-                errorMessage = errorMsg
-            )
-        }
-
-        /**
-         * Extracts a valid Yes/No question intended for the patient from either Bolna's
-         * structured `extracted_data.caregiver_question_for_patient` field or the raw call transcript.
-         */
-        @JvmStatic
-        fun extractCaregiverYesNoQuestion(extractedQuestion: String?, transcript: String?): String? {
-            if (!extractedQuestion.isNullOrBlank()) {
-                val cleaned = extractedQuestion.trim()
-                val lower = cleaned.lowercase(Locale.ROOT)
-                if (lower !in IGNORED_EXTRACTION_VALUES) {
-                    val withQuestionMark = if (cleaned.endsWith("?")) cleaned else "$cleaned?"
-                    if (YesNoQuestion.isYesNo(withQuestionMark)) {
-                        return withQuestionMark
-                    }
-                }
-            }
-
-            if (!transcript.isNullOrBlank()) {
-                val lines = transcript.lines()
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                for (line in lines.asReversed()) {
-                    val lowerLine = line.lowercase(Locale.ROOT)
-                    if (lowerLine.startsWith("agent:") || lowerLine.startsWith("ai:") || lowerLine.startsWith("bot:")) {
-                        continue
-                    }
-                    val withoutSpeaker = line.replace(Regex("^[A-Za-z0-9_ ]{1,20}:\\s*"), "").trim()
-                    val clauses = withoutSpeaker.split(Regex("(?<=[.!?])\\s+"))
-                    for (clause in clauses.asReversed()) {
-                        val candidate = clause.trim()
-                        if (candidate.isNotEmpty() && YesNoQuestion.isYesNo(candidate)) {
-                            return if (candidate.endsWith("?")) candidate else "$candidate?"
-                        }
-                    }
-                }
-            }
-
-            return null
-        }
-
-        internal fun escapeJsonString(value: String): String {
-            val sb = StringBuilder(value.length + 8)
-            for (ch in value) {
-                when (ch) {
-                    '\\' -> sb.append("\\\\")
-                    '"' -> sb.append("\\\"")
-                    '\b' -> sb.append("\\b")
-                    '\u000C' -> sb.append("\\f")
-                    '\n' -> sb.append("\\n")
-                    '\r' -> sb.append("\\r")
-                    '\t' -> sb.append("\\t")
-                    else -> {
-                        if (ch.code < 0x20) {
-                            sb.append(String.format(Locale.US, "\\u%04x", ch.code))
-                        } else {
-                            sb.append(ch)
-                        }
-                    }
-                }
-            }
-            return sb.toString()
-        }
-
-        private fun quoteJson(value: String): String = "\"${escapeJsonString(value)}\""
-
-        internal fun extractJsonString(json: String, key: String): String? {
-            val pattern = "\"${Regex.escape(key)}\"\\s*:\\s*"
-            val match = Regex(pattern).find(json) ?: return null
-            var idx = match.range.last + 1
-            while (idx < json.length && json[idx].isWhitespace()) idx++
-            if (idx >= json.length) return null
-            if (json.startsWith("null", idx)) return null
-            if (json[idx] != '"') return null
-            idx++
-            val sb = StringBuilder()
-            while (idx < json.length) {
-                val c = json[idx]
-                if (c == '\\') {
-                    idx++
-                    if (idx >= json.length) break
-                    when (val esc = json[idx]) {
-                        '"', '\\', '/' -> sb.append(esc)
-                        'b' -> sb.append('\b')
-                        'f' -> sb.append('\u000C')
-                        'n' -> sb.append('\n')
-                        'r' -> sb.append('\r')
-                        't' -> sb.append('\t')
-                        'u' -> {
-                            if (idx + 4 < json.length) {
-                                val hex = json.substring(idx + 1, idx + 5)
-                                hex.toIntOrNull(16)?.let { sb.append(it.toChar()) }
-                                idx += 4
-                            }
-                        }
-                        else -> sb.append(esc)
-                    }
-                } else if (c == '"') {
-                    return sb.toString()
-                } else {
-                    sb.append(c)
-                }
-                idx++
-            }
-            return null
-        }
-
-        internal fun extractJsonObject(json: String, key: String): String? {
-            val pattern = "\"${Regex.escape(key)}\"\\s*:\\s*"
-            val match = Regex(pattern).find(json) ?: return null
-            var idx = match.range.last + 1
-            while (idx < json.length && json[idx].isWhitespace()) idx++
-            if (idx >= json.length) return null
-            if (json.startsWith("null", idx)) return null
-            if (json[idx] != '{') return null
-            val start = idx
-            var depth = 0
-            var inString = false
-            var escaped = false
-            while (idx < json.length) {
-                val c = json[idx]
-                if (inString) {
-                    if (escaped) {
-                        escaped = false
-                    } else if (c == '\\') {
-                        escaped = true
-                    } else if (c == '"') {
-                        inString = false
-                    }
-                } else {
-                    when (c) {
-                        '"' -> inString = true
-                        '{' -> depth++
-                        '}' -> {
-                            depth--
-                            if (depth == 0) {
-                                return json.substring(start, idx + 1)
-                            }
-                        }
-                    }
-                }
-                idx++
-            }
-            return null
-        }
-
-        private val IGNORED_EXTRACTION_VALUES = setOf("null", "none", "n/a", "na", "false", "")
-
-        private val CRITICAL_KEYWORDS = setOf(
-            "pain", "dard", "hospital", "aspatal", "emergency", "doctor",
-            "pill", "pills", "dawai", "medicine", "breathing", "breath",
-            "saans", "choking", "help", "bachao", "overheating", "unplug",
-            "takleef", "chest", "blood", "khoon", "urgent", "jaldi"
-        )
-
-        private val ELEVATED_KEYWORDS = setOf(
-            "water", "paani", "pani", "bathroom", "washroom", "toilet",
-            "susu", "hungry", "bhookh", "eat", "khana", "cold", "thanda",
-            "hot", "garam", "scared", "dar", "uncomfortable", "tired",
-            "thak", "sleep", "sona", "rest", "aaram"
-        )
-
-        private val ROMAN_HINGLISH_MARKERS = setOf(
-            "mujhe", "paani", "pani", "chahiye", "hai", "hoon", "kya",
-            "nahi", "haan", "dard", "dawai", "aap", "aapko", "mera",
-            "meri", "mere", "raha", "rahi", "bahut", "thoda", "jana",
-            "khana", "peena", "sona", "aaram", "kamra", "kamre", "bhookh",
-            "garmi", "thand", "madad", "kripya", "theek", "abhi", "laaun"
-        )
+        // Pure helpers kept on BolnaManager for existing callers.
+        @JvmStatic fun normalizePhoneE164(raw: String?): String = BolnaPayloads.normalizePhoneE164(raw)
+        @JvmStatic fun detectUrgencyLevel(sentence: String?): String = BolnaPayloads.detectUrgencyLevel(sentence)
+        @JvmStatic @JvmOverloads
+        fun resolveIsoLanguageCode(languageSetting: String?, sentence: String? = null): String =
+            BolnaPayloads.resolveIsoLanguageCode(languageSetting, sentence)
     }
 }

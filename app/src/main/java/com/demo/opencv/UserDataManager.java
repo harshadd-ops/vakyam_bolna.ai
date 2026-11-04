@@ -43,6 +43,23 @@ public class UserDataManager extends Application {
     private String bolnaAgentId = "";
     private String bolnaCaregiverPhone = "";
     private String bolnaPatientName = "Patient";
+    // The rest of the Bolna settings, by data store key; read once in getSettings(), kept in memory after.
+    private final Map<String, String> bolnaSettings = new HashMap<>();
+    static final String[][] BOLNA_DEFAULTS = {
+            {"BolnaInboundAgentId", ""},
+            {"BolnaEmergencyPhone", ""},
+            {"BolnaFromPhone", ""},
+            {"BolnaCallLanguage", "hi"},
+            {"BolnaVoiceId", "simran"},
+            {"BolnaAlertWebhookUrl", ""},
+            {"BolnaPhoneNumberId", ""},
+            {"BolnaReplyByCall", "true"},
+            {"BolnaInboundMonitor", "false"},
+            {"BolnaDemoMode", "false"},
+            {"BolnaAgentFingerprint", ""},
+            {"BolnaDispositionsFor", ""},
+            {"BolnaInboundSeen", ""},
+    };
 
     private Bitmap[] leftCalibrationData;
     private Bitmap[] rightCalibrationData;
@@ -64,6 +81,7 @@ public class UserDataManager extends Application {
         defaultSettings.put("BolnaAgentId", "");
         defaultSettings.put("BolnaCaregiverPhone", "");
         defaultSettings.put("BolnaPatientName", "Patient");
+        for (String[] entry : BOLNA_DEFAULTS) defaultSettings.put(entry[0], entry[1]);
 
         TypingTest.attach(this);
     }
@@ -92,6 +110,7 @@ public class UserDataManager extends Application {
         bolnaCaregiverPhone = getString("BolnaCaregiverPhone");
         String savedPatientName = getString("BolnaPatientName");
         bolnaPatientName = (savedPatientName != null && !savedPatientName.trim().isEmpty()) ? savedPatientName : "Patient";
+        for (String[] entry : BOLNA_DEFAULTS) bolnaSettings.put(entry[0], getString(entry[0]));
 
         // get calibration files
         if (getCalibrationFiles(mContext, leftEyeFileNames) != null) {
@@ -316,4 +335,69 @@ public class UserDataManager extends Application {
         this.bolnaPatientName = cleaned.isEmpty() ? "Patient" : cleaned;
         setString("BolnaPatientName", this.bolnaPatientName);
     }
+
+    // ---- Bolna call settings beyond the four above
+
+    private String bolnaSetting(String key) {
+        String value = bolnaSettings.get(key);
+        if (value != null) return value;
+        for (String[] entry : BOLNA_DEFAULTS) if (entry[0].equals(key)) return entry[1];
+        return "";
+    }
+
+    private void setBolnaSetting(String key, String value) {
+        String cleaned = value != null ? value.trim() : "";
+        bolnaSettings.put(key, cleaned);
+        setString(key, cleaned);
+    }
+
+    /** The saved key, or the debug-build default from local.properties (bolna.apiKey, never committed). */
+    public String getEffectiveBolnaApiKey() {
+        String saved = getBolnaApiKey().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_API_KEY;
+    }
+
+    public String getBolnaInboundAgentId() { return bolnaSetting("BolnaInboundAgentId"); }
+    public void setBolnaInboundAgentId(String v) { setBolnaSetting("BolnaInboundAgentId", v); }
+
+    /** Family member or doctor: the SOS transfer target, and dialled directly if the caregiver misses an SOS. */
+    public String getBolnaEmergencyPhone() { return bolnaSetting("BolnaEmergencyPhone"); }
+    public void setBolnaEmergencyPhone(String v) { setBolnaSetting("BolnaEmergencyPhone", v); }
+
+    public String getBolnaFromPhone() { return bolnaSetting("BolnaFromPhone"); }
+    public void setBolnaFromPhone(String v) { setBolnaSetting("BolnaFromPhone", v); }
+
+    /** ISO 639-1 code of the call language (hi, en, mr, ta, te, bn, gu, kn, ml, pa, od). */
+    public String getBolnaCallLanguage() { return bolnaSetting("BolnaCallLanguage"); }
+    public void setBolnaCallLanguage(String v) { setBolnaSetting("BolnaCallLanguage", v); }
+
+    public String getBolnaVoiceId() { return bolnaSetting("BolnaVoiceId"); }
+    public void setBolnaVoiceId(String v) { setBolnaSetting("BolnaVoiceId", v); }
+
+    public String getBolnaAlertWebhookUrl() { return bolnaSetting("BolnaAlertWebhookUrl"); }
+    public void setBolnaAlertWebhookUrl(String v) { setBolnaSetting("BolnaAlertWebhookUrl", v); }
+
+    public String getBolnaPhoneNumberId() { return bolnaSetting("BolnaPhoneNumberId"); }
+    public void setBolnaPhoneNumberId(String v) { setBolnaSetting("BolnaPhoneNumberId", v); }
+
+    public boolean isBolnaReplyByCall() { return "true".equals(bolnaSetting("BolnaReplyByCall")); }
+    public void setBolnaReplyByCall(boolean on) { setBolnaSetting("BolnaReplyByCall", String.valueOf(on)); }
+
+    public boolean isBolnaInboundMonitor() { return "true".equals(bolnaSetting("BolnaInboundMonitor")); }
+    public void setBolnaInboundMonitor(boolean on) { setBolnaSetting("BolnaInboundMonitor", String.valueOf(on)); }
+
+    /** Scripted calls with no network, labelled SIMULATED on screen. */
+    public boolean isBolnaDemoMode() { return "true".equals(bolnaSetting("BolnaDemoMode")); }
+    public void setBolnaDemoMode(boolean on) { setBolnaSetting("BolnaDemoMode", String.valueOf(on)); }
+
+    public String getBolnaAgentFingerprint() { return bolnaSetting("BolnaAgentFingerprint"); }
+    public void setBolnaAgentFingerprint(String v) { setBolnaSetting("BolnaAgentFingerprint", v); }
+
+    /** The agent ids whose post-call extractions have been created, comma separated. */
+    public String getBolnaDispositionsFor() { return bolnaSetting("BolnaDispositionsFor"); }
+    public void setBolnaDispositionsFor(String v) { setBolnaSetting("BolnaDispositionsFor", v); }
+
+    /** Inbound call ids already shown to the patient, comma separated, newest last. */
+    public String getBolnaInboundSeen() { return bolnaSetting("BolnaInboundSeen"); }
+    public void setBolnaInboundSeen(String v) { setBolnaSetting("BolnaInboundSeen", v); }
 }

@@ -3,6 +3,13 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// The Bolna API key for debug builds comes from local.properties (bolna.apiKey=bn-...), which git ignores,
+// so a key is never committed. Release builds get none; the caregiver enters it in Settings.
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) localPropsFile.withInputStream { localProps.load(it) }
+def bolnaDebugKey = (localProps.getProperty('bolna.apiKey') ?: System.getenv('BOLNA_API_KEY') ?: '').trim()
+
 android {
     namespace 'com.demo.opencv'
     compileSdk 34
@@ -23,6 +30,7 @@ android {
         versionName "2.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "String", "BOLNA_API_KEY", "\"\""
     }
 
     aaptOptions {
@@ -30,6 +38,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField "String", "BOLNA_API_KEY", "\"${bolnaDebugKey}\""
+        }
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
