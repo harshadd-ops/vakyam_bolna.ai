@@ -372,6 +372,8 @@ public class Model implements ContractInterface.Model {
         detectionOutput.gestureOutput = 0;
         detectionOutput.eyeOpenProbability = Math.max(faceDetector.leftEyeOpenProb, faceDetector.rightEyeOpenProb);
         detectionOutput.eyeAspectRatio = moreOpenEyeAspectRatio();
+        detectionOutput.smilingProbability = faceDetector.smilingProb;
+        detectionOutput.browEyeRatio = faceDetector.browEyeRatio;
 
         if (!faceDetector.faceDetected && faceDetector.leftEyeContour == null && faceDetector.rightEyeContour == null) { // no face/eye detection
             return detectionOutput;
