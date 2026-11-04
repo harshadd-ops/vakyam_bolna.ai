@@ -249,7 +249,7 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
-        <!-- Bolna.ai Caregiver Envoy (V2) -->
+        <!-- Bolna: phone calls by eye. Only the chosen sentence ever leaves the phone, and only on a call. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -262,8 +262,14 @@
                 style="@style/Vk.Text.Label"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:text="@string/Bolna_SettingsTitle" />
+
+            <TextView
+                style="@style/Vk.Text.Caption"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_marginBottom="@dimen/vk_space_s"
-                android:text="Bolna.ai Caregiver Envoy (V2 Outbound Telephony)" />
+                android:text="@string/Bolna_SettingsIntro" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -272,58 +278,157 @@
 
                 <EditText
                     android:id="@+id/bolnaApiKeyInput"
-                    style="@style/Vk.Text.Caption"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="@dimen/vk_space_s"
-                    android:layout_weight="1"
-                    android:background="@drawable/text_rounded_light_green"
-                    android:hint="Bolna API Key (bn-...)"
-                    android:importantForAutofill="no"
-                    android:inputType="textPassword|textNoSuggestions"
-                    android:paddingHorizontal="@dimen/vk_space_s"
-                    android:singleLine="true" />
-
-                <EditText
-                    android:id="@+id/bolnaAgentIdInput"
-                    style="@style/Vk.Text.Caption"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="@dimen/vk_space_s"
-                    android:layout_weight="1"
-                    android:background="@drawable/text_rounded_light_green"
-                    android:hint="Bolna V2 Agent ID"
-                    android:importantForAutofill="no"
-                    android:inputType="textNoSuggestions"
-                    android:paddingHorizontal="@dimen/vk_space_s"
-                    android:singleLine="true" />
-
-                <EditText
-                    android:id="@+id/bolnaPhoneInput"
-                    style="@style/Vk.Text.Caption"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginEnd="@dimen/vk_space_s"
-                    android:layout_weight="0.9"
-                    android:background="@drawable/text_rounded_light_green"
-                    android:hint="Caregiver (+91...)"
-                    android:importantForAutofill="no"
-                    android:inputType="phone"
-                    android:paddingHorizontal="@dimen/vk_space_s"
-                    android:singleLine="true" />
+                    style="@style/BolnaInput"
+                    android:layout_weight="1.4"
+                    android:hint="@string/Bolna_HintApiKey"
+                    android:inputType="textPassword|textNoSuggestions" />
 
                 <EditText
                     android:id="@+id/bolnaPatientNameInput"
+                    style="@style/BolnaInput"
+                    android:layout_marginEnd="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintPatientName"
+                    android:inputType="textPersonName|textCapWords" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/bolnaPhoneInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintCaregiverPhone"
+                    android:inputType="phone" />
+
+                <EditText
+                    android:id="@+id/bolnaEmergencyPhoneInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintEmergencyPhone"
+                    android:inputType="phone" />
+
+                <EditText
+                    android:id="@+id/bolnaFromPhoneInput"
+                    style="@style/BolnaInput"
+                    android:layout_marginEnd="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintFromPhone"
+                    android:inputType="phone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
                     style="@style/Vk.Text.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/vk_space_s"
+                    android:text="@string/Bolna_CallLanguage" />
+
+                <Spinner
+                    android:id="@+id/bolnaLanguageSpinner"
                     android:layout_width="0dp"
                     android:layout_height="44dp"
-                    android:layout_weight="0.7"
-                    android:background="@drawable/text_rounded_light_green"
-                    android:hint="Patient Name"
-                    android:importantForAutofill="no"
-                    android:inputType="textPersonName"
-                    android:paddingHorizontal="@dimen/vk_space_s"
-                    android:singleLine="true" />
+                    android:layout_marginEnd="@dimen/vk_space_m"
+                    android:layout_weight="1" />
+
+                <TextView
+                    style="@style/Vk.Text.Caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/vk_space_s"
+                    android:text="@string/Bolna_Voice" />
+
+                <Spinner
+                    android:id="@+id/bolnaVoiceSpinner"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/bolnaAlertUrlInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="1.6"
+                    android:hint="@string/Bolna_HintAlertUrl"
+                    android:inputType="textUri" />
+
+                <EditText
+                    android:id="@+id/bolnaPhoneNumberIdInput"
+                    style="@style/BolnaInput"
+                    android:layout_marginEnd="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintPhoneNumberId"
+                    android:inputType="textNoSuggestions" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/bolnaAgentIdInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintAgentId"
+                    android:inputType="textNoSuggestions" />
+
+                <EditText
+                    android:id="@+id/bolnaInboundAgentIdInput"
+                    style="@style/BolnaInput"
+                    android:layout_marginEnd="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintInboundAgentId"
+                    android:inputType="textNoSuggestions" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
+                <CheckBox
+                    android:id="@+id/bolnaReplyByCallCheck"
+                    style="@style/Vk.Text.Caption"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/Bolna_ReplyByCall" />
+
+                <CheckBox
+                    android:id="@+id/bolnaInboundMonitorCheck"
+                    style="@style/Vk.Text.Caption"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/Bolna_InboundMonitor" />
+
+                <CheckBox
+                    android:id="@+id/bolnaDemoModeCheck"
+                    style="@style/Vk.Text.Caption"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/Bolna_DemoMode" />
             </LinearLayout>
 
             <LinearLayout
@@ -335,18 +440,56 @@
                 <Button
                     android:id="@+id/saveBolnaConfigButton"
                     style="@style/SensorTestButton"
-                    android:text="Save Bolna Config" />
+                    android:text="@string/Bolna_Save" />
+
+                <Button
+                    android:id="@+id/provisionBolnaButton"
+                    style="@style/SensorTestButton"
+                    android:text="@string/Bolna_Provision" />
+
+                <Button
+                    android:id="@+id/checkBolnaButton"
+                    style="@style/SensorTestButton"
+                    android:text="@string/Bolna_Check" />
+
+                <Button
+                    android:id="@+id/bindInboundButton"
+                    style="@style/SensorTestButton"
+                    android:layout_marginEnd="0dp"
+                    android:text="@string/Bolna_BindInbound" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
 
                 <Button
                     android:id="@+id/testBolnaCallButton"
                     style="@style/SensorTestButton"
-                    android:text="Test Outbound Call" />
+                    android:text="@string/Bolna_TestCall" />
+
+                <Button
+                    android:id="@+id/testSosButton"
+                    style="@style/SensorTestButton"
+                    android:text="@string/Bolna_TestSos" />
+
+                <Button
+                    android:id="@+id/stopBolnaCallButton"
+                    style="@style/SensorTestButton"
+                    android:text="@string/Bolna_Stop" />
 
                 <Button
                     android:id="@+id/simulateBolnaYesNoButton"
                     style="@style/SensorTestButton"
+                    android:text="@string/Bolna_SimQuestion" />
+
+                <Button
+                    android:id="@+id/simulateInboundButton"
+                    style="@style/SensorTestButton"
                     android:layout_marginEnd="0dp"
-                    android:text="Simulate Caregiver Yes/No" />
+                    android:text="@string/Bolna_SimInbound" />
             </LinearLayout>
 
             <TextView
@@ -356,7 +499,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/vk_space_s"
                 android:fontFamily="monospace"
-                android:text="Bolna V2 Envoy: ready"
+                android:text="@string/Bolna_StatusReady"
                 android:textSize="13sp" />
         </LinearLayout>
 
