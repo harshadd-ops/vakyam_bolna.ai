@@ -20,13 +20,17 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import com.demo.opencv.AI.BolnaCatalog;
 import com.demo.opencv.AI.BolnaManager;
+import com.demo.opencv.AI.BolnaPayloads;
+import com.demo.opencv.BuildConfig;
 import com.demo.opencv.vision.DetectionOutput;
 import com.demo.opencv.R;
 import com.demo.opencv.UIViewModel;
@@ -36,7 +40,9 @@ import com.demo.opencv.sensors.SensorSimulation;
 import org.opencv.android.Utils;
 import org.opencv.core.Mat;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -247,75 +253,192 @@ public class dev_mode_display extends Fragment {
             }
         });
 
-        // Bolna.ai V2 Caregiver Envoy configuration and live test triggers
-        EditText bolnaApiKeyInput = view.findViewById(R.id.bolnaApiKeyInput);
-        EditText bolnaAgentIdInput = view.findViewById(R.id.bolnaAgentIdInput);
-        EditText bolnaPhoneInput = view.findViewById(R.id.bolnaPhoneInput);
-        EditText bolnaPatientNameInput = view.findViewById(R.id.bolnaPatientNameInput);
-        Button saveBolnaBtn = view.findViewById(R.id.saveBolnaConfigButton);
-        Button testBolnaBtn = view.findViewById(R.id.testBolnaCallButton);
-        Button simBolnaYesNoBtn = view.findViewById(R.id.simulateBolnaYesNoButton);
-        TextView bolnaStatusText = view.findViewById(R.id.bolnaStatusText);
+        setUpBolna(view);
+    }
 
-        if (bolnaApiKeyInput != null) bolnaApiKeyInput.setText(userDataManager.getBolnaApiKey());
-        if (bolnaAgentIdInput != null) bolnaAgentIdInput.setText(userDataManager.getBolnaAgentId());
-        if (bolnaPhoneInput != null) bolnaPhoneInput.setText(userDataManager.getBolnaCaregiverPhone());
-        if (bolnaPatientNameInput != null) bolnaPatientNameInput.setText(userDataManager.getBolnaPatientName());
+    // ---------------------------------------------------------------- Bolna
 
-        styleSimButton(saveBolnaBtn, false);
-        styleSimButton(testBolnaBtn, false);
-        styleSimButton(simBolnaYesNoBtn, false);
+    private EditText bolnaApiKeyInput, bolnaPatientNameInput, bolnaPhoneInput, bolnaEmergencyPhoneInput,
+            bolnaFromPhoneInput, bolnaAlertUrlInput, bolnaPhoneNumberIdInput, bolnaAgentIdInput, bolnaInboundAgentIdInput;
+    private Spinner bolnaLanguageSpinner, bolnaVoiceSpinner;
+    private CheckBox bolnaReplyByCallCheck, bolnaInboundMonitorCheck, bolnaDemoModeCheck;
+    private TextView bolnaStatusText;
 
-        if (saveBolnaBtn != null) {
-            saveBolnaBtn.setOnClickListener(v -> {
-                String apiKey = bolnaApiKeyInput != null ? bolnaApiKeyInput.getText().toString() : "";
-                String agentId = bolnaAgentIdInput != null ? bolnaAgentIdInput.getText().toString() : "";
-                String rawPhone = bolnaPhoneInput != null ? bolnaPhoneInput.getText().toString() : "";
-                String normalizedPhone = BolnaManager.normalizePhoneE164(rawPhone);
-                String patientName = bolnaPatientNameInput != null ? bolnaPatientNameInput.getText().toString() : "Patient";
+    private void setUpBolna(View view) {
+        bolnaApiKeyInput = view.findViewById(R.id.bolnaApiKeyInput);
+        bolnaPatientNameInput = view.findViewById(R.id.bolnaPatientNameInput);
+        bolnaPhoneInput = view.findViewById(R.id.bolnaPhoneInput);
+        bolnaEmergencyPhoneInput = view.findViewById(R.id.bolnaEmergencyPhoneInput);
+        bolnaFromPhoneInput = view.findViewById(R.id.bolnaFromPhoneInput);
+        bolnaAlertUrlInput = view.findViewById(R.id.bolnaAlertUrlInput);
+        bolnaPhoneNumberIdInput = view.findViewById(R.id.bolnaPhoneNumberIdInput);
+        bolnaAgentIdInput = view.findViewById(R.id.bolnaAgentIdInput);
+        bolnaInboundAgentIdInput = view.findViewById(R.id.bolnaInboundAgentIdInput);
+        bolnaLanguageSpinner = view.findViewById(R.id.bolnaLanguageSpinner);
+        bolnaVoiceSpinner = view.findViewById(R.id.bolnaVoiceSpinner);
+        bolnaReplyByCallCheck = view.findViewById(R.id.bolnaReplyByCallCheck);
+        bolnaInboundMonitorCheck = view.findViewById(R.id.bolnaInboundMonitorCheck);
+        bolnaDemoModeCheck = view.findViewById(R.id.bolnaDemoModeCheck);
+        bolnaStatusText = view.findViewById(R.id.bolnaStatusText);
+        if (bolnaApiKeyInput == null) return;
 
-                userDataManager.setBolnaApiKey(apiKey);
-                userDataManager.setBolnaAgentId(agentId);
-                userDataManager.setBolnaCaregiverPhone(normalizedPhone);
-                userDataManager.setBolnaPatientName(patientName);
-                if (bolnaPhoneInput != null) bolnaPhoneInput.setText(normalizedPhone);
-                if (bolnaStatusText != null) {
-                    bolnaStatusText.setText("Bolna V2 config saved · recipient=" + normalizedPhone + " · patient=" + userDataManager.getBolnaPatientName());
-                }
-            });
+        Context ctx = requireContext();
+        List<String> languages = new ArrayList<>();
+        for (BolnaCatalog.CallLanguage l : BolnaCatalog.LANGUAGES) languages.add(l.getLabel());
+        ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(ctx, R.layout.custom_spinner_item, languages);
+        languageAdapter.setDropDownViewResource(R.layout.custom_spinner_item);
+        bolnaLanguageSpinner.setAdapter(languageAdapter);
+        List<String> voices = new ArrayList<>();
+        for (BolnaCatalog.Voice v : BolnaCatalog.VOICES) voices.add(v.getLabel());
+        ArrayAdapter<String> voiceAdapter = new ArrayAdapter<>(ctx, R.layout.custom_spinner_item, voices);
+        voiceAdapter.setDropDownViewResource(R.layout.custom_spinner_item);
+        bolnaVoiceSpinner.setAdapter(voiceAdapter);
+
+        UserDataManager u = userDataManager;
+        bolnaApiKeyInput.setText(u.getBolnaApiKey());
+        if (u.getBolnaApiKey().isEmpty() && !BuildConfig.BOLNA_API_KEY.isEmpty()) {
+            bolnaApiKeyInput.setHint(R.string.Bolna_HintApiKeyFromBuild);
         }
+        bolnaPatientNameInput.setText(u.getBolnaPatientName());
+        bolnaPhoneInput.setText(u.getBolnaCaregiverPhone());
+        bolnaEmergencyPhoneInput.setText(u.getBolnaEmergencyPhone());
+        bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
+        bolnaAlertUrlInput.setText(u.getBolnaAlertWebhookUrl());
+        bolnaPhoneNumberIdInput.setText(u.getBolnaPhoneNumberId());
+        bolnaAgentIdInput.setText(u.getBolnaAgentId());
+        bolnaInboundAgentIdInput.setText(u.getBolnaInboundAgentId());
+        bolnaLanguageSpinner.setSelection(BolnaCatalog.languageIndex(u.getBolnaCallLanguage()));
+        bolnaVoiceSpinner.setSelection(BolnaCatalog.voiceIndex(u.getBolnaVoiceId()));
+        bolnaReplyByCallCheck.setChecked(u.isBolnaReplyByCall());
+        bolnaInboundMonitorCheck.setChecked(u.isBolnaInboundMonitor());
+        bolnaDemoModeCheck.setChecked(u.isBolnaDemoMode());
 
-        if (testBolnaBtn != null) {
-            testBolnaBtn.setOnClickListener(v -> {
-                if (saveBolnaBtn != null) saveBolnaBtn.performClick();
-                String sampleSentence = "Hinglish".equals(userDataManager.getLanguage())
-                        ? "Mujhe paani chahiye aur thoda dard ho raha hai."
-                        : "I need some water and help adjusting my pillow.";
-                if (bolnaStatusText != null) {
-                    bolnaStatusText.setText("Bolna V2: dispatching outbound call for \"" + sampleSentence + "\"…");
-                }
-                BolnaManager.getInstance().triggerOutboundCall(
-                        requireActivity(),
-                        sampleSentence,
-                        "water, help",
-                        userDataManager.getLanguage(),
-                        result -> {
-                            if (bolnaStatusText != null) {
-                                bolnaStatusText.setText("Bolna V2 [" + result.getStatus() + "]: " + result.getMessage());
-                            }
-                        }
-                );
-            });
-        }
+        bolnaReplyByCallCheck.setOnCheckedChangeListener((b, on) -> u.setBolnaReplyByCall(on));
+        bolnaDemoModeCheck.setOnCheckedChangeListener((b, on) -> {
+            u.setBolnaDemoMode(on);
+            showBolnaStatus(on ? "Demo simulation ON: calls are scripted, nobody is dialled, banners say SIMULATED."
+                    : "Demo simulation off: calls go to Bolna for real.");
+        });
+        bolnaInboundMonitorCheck.setOnCheckedChangeListener((b, on) -> {
+            u.setBolnaInboundMonitor(on);
+            BolnaManager.getInstance().startInboundMonitor(requireActivity());
+            showBolnaStatus(on ? "Watching for incoming calls every 15 s while Vakyam is open." : "Not watching incoming calls.");
+        });
 
-        if (simBolnaYesNoBtn != null) {
-            simBolnaYesNoBtn.setOnClickListener(v -> {
-                String question = "Hinglish".equals(userDataManager.getLanguage())
-                        ? "Kya main abhi aapke kamre mein paani laaun?"
-                        : "Should I bring water to your room right now?";
-                BolnaManager.getInstance().triggerCaregiverYesNoQuestion(requireActivity(), question);
+        Button save = view.findViewById(R.id.saveBolnaConfigButton);
+        Button provision = view.findViewById(R.id.provisionBolnaButton);
+        Button check = view.findViewById(R.id.checkBolnaButton);
+        Button bind = view.findViewById(R.id.bindInboundButton);
+        Button testCall = view.findViewById(R.id.testBolnaCallButton);
+        Button testSos = view.findViewById(R.id.testSosButton);
+        Button stop = view.findViewById(R.id.stopBolnaCallButton);
+        Button simQuestion = view.findViewById(R.id.simulateBolnaYesNoButton);
+        Button simInbound = view.findViewById(R.id.simulateInboundButton);
+        for (Button b : new Button[]{save, provision, check, bind, testCall, testSos, stop, simQuestion, simInbound}) styleSimButton(b, false);
+
+        BolnaManager bolna = BolnaManager.getInstance();
+        BolnaManager.OutcomeCallback report = outcome -> showBolnaStatus((outcome.getOk() ? "OK · " : "Problem · ") + outcome.getMessage());
+
+        save.setOnClickListener(v -> {
+            saveBolnaSettings();
+            showBolnaStatus(describeBolnaSetup());
+        });
+        provision.setOnClickListener(v -> {
+            saveBolnaSettings();
+            showBolnaStatus("Provisioning agents on Bolna…");
+            bolna.provisionAgents(requireActivity(), outcome -> {
+                report.onOutcome(outcome);
+                if (bolnaAgentIdInput != null) bolnaAgentIdInput.setText(userDataManager.getBolnaAgentId());
+                if (bolnaInboundAgentIdInput != null) bolnaInboundAgentIdInput.setText(userDataManager.getBolnaInboundAgentId());
             });
-        }
+        });
+        check.setOnClickListener(v -> {
+            saveBolnaSettings();
+            showBolnaStatus("Checking the key and agent…");
+            bolna.verifyConnection(requireActivity(), report);
+        });
+        bind.setOnClickListener(v -> {
+            saveBolnaSettings();
+            showBolnaStatus("Linking the incoming number to the Inbound Envoy…");
+            bolna.bindInboundNumber(requireActivity(), report);
+        });
+        testCall.setOnClickListener(v -> {
+            saveBolnaSettings();
+            String sentence = "Hinglish".equals(u.getLanguage())
+                    ? "Mujhe paani chahiye, kya aap aa sakte hain?"
+                    : "I would like some water, could you come to my room?";
+            showBolnaStatus("Calling " + u.getBolnaCaregiverPhone() + " with \"" + sentence + "\"…");
+            bolna.triggerOutboundCall(requireActivity(), sentence, "water, come", u.getLanguage(),
+                    result -> showBolnaStatus("Call [" + result.getStatus() + "]: " + result.getMessage()), null);
+        });
+        testSos.setOnClickListener(v -> {
+            saveBolnaSettings();
+            // The same confirmation the patient sees: nothing is dialled until YES.
+            if (requireActivity() instanceof com.demo.opencv.ContractInterface.View) {
+                ((com.demo.opencv.ContractInterface.View) requireActivity()).requestSosConfirmation(null);
+            }
+        });
+        stop.setOnClickListener(v -> bolna.stopActiveCall(requireActivity(), report));
+        simQuestion.setOnClickListener(v -> {
+            String question = "Hinglish".equals(u.getLanguage())
+                    ? "Kya main abhi aapke kamre mein paani laaun?"
+                    : "Should I bring water to your room right now?";
+            bolna.triggerCaregiverYesNoQuestion(requireActivity(), question);
+        });
+        simInbound.setOnClickListener(v -> {
+            if (!u.isBolnaDemoMode()) {
+                showBolnaStatus("Turn on Demo simulation first; with it off, call your Bolna number from another phone.");
+                return;
+            }
+            u.setBolnaInboundMonitor(true);
+            bolnaInboundMonitorCheck.setChecked(true);
+            bolna.simulator().simulateIncomingCall("+919800000001");
+            bolna.startInboundMonitor(requireActivity());
+            showBolnaStatus("Simulated incoming call from +91 98000 00001: watch the call bar.");
+        });
+
+        showBolnaStatus(describeBolnaSetup());
+    }
+
+    private void saveBolnaSettings() {
+        UserDataManager u = userDataManager;
+        u.setBolnaApiKey(bolnaApiKeyInput.getText().toString());
+        u.setBolnaPatientName(bolnaPatientNameInput.getText().toString());
+        u.setBolnaCaregiverPhone(BolnaPayloads.normalizePhoneE164(bolnaPhoneInput.getText().toString()));
+        u.setBolnaEmergencyPhone(BolnaPayloads.normalizePhoneE164(bolnaEmergencyPhoneInput.getText().toString()));
+        u.setBolnaFromPhone(BolnaPayloads.normalizePhoneE164(bolnaFromPhoneInput.getText().toString()));
+        u.setBolnaAlertWebhookUrl(bolnaAlertUrlInput.getText().toString());
+        u.setBolnaPhoneNumberId(bolnaPhoneNumberIdInput.getText().toString());
+        u.setBolnaAgentId(bolnaAgentIdInput.getText().toString());
+        u.setBolnaInboundAgentId(bolnaInboundAgentIdInput.getText().toString());
+        int lang = bolnaLanguageSpinner.getSelectedItemPosition();
+        if (lang >= 0 && lang < BolnaCatalog.LANGUAGES.size()) u.setBolnaCallLanguage(BolnaCatalog.LANGUAGES.get(lang).getCode());
+        int voice = bolnaVoiceSpinner.getSelectedItemPosition();
+        if (voice >= 0 && voice < BolnaCatalog.VOICES.size()) u.setBolnaVoiceId(BolnaCatalog.VOICES.get(voice).getId());
+        bolnaPatientNameInput.setText(u.getBolnaPatientName());
+        bolnaPhoneInput.setText(u.getBolnaCaregiverPhone());
+        bolnaEmergencyPhoneInput.setText(u.getBolnaEmergencyPhone());
+        bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
+    }
+
+    private String describeBolnaSetup() {
+        BolnaManager.AppStore store = new BolnaManager.AppStore(userDataManager);
+        BolnaManager.Config config = store.load();
+        String missing = config.missingForCall();
+        String stale = !config.getAgentId().isEmpty()
+                && !config.getAgentSettings().fingerprint().equals(store.savedFingerprint())
+                ? " · settings changed: tap Provision to apply" : "";
+        String lang = BolnaCatalog.language(config.getCallLanguage()).getLabel();
+        String voice = BolnaCatalog.voice(config.getVoiceId()).getDisplayName();
+        return (config.getDemoMode() ? "SIMULATED · " : "")
+                + (missing == null ? "Ready to call " + config.getCaregiverPhone() : "Missing: " + missing)
+                + " · " + lang + " · " + voice
+                + (config.getEmergencyPhone().isEmpty() ? " · no emergency contact" : " · SOS transfer " + config.getEmergencyPhone())
+                + stale;
+    }
+
+    private void showBolnaStatus(String text) {
+        if (bolnaStatusText != null && isAdded()) bolnaStatusText.setText(text);
     }
 
     /** Implemented by MainActivity, which owns the SensorHealthController. */

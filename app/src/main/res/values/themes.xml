@@ -179,4 +179,15 @@
         <!-- Customize your light theme here. -->
         <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
     </style>
+    <!-- One field of the Bolna settings card -->
+    <style name="BolnaInput" parent="Vk.Text.Caption">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">44dp</item>
+        <item name="android:layout_marginEnd">@dimen/vk_space_s</item>
+        <item name="android:background">@drawable/text_rounded_light_green</item>
+        <item name="android:importantForAutofill">no</item>
+        <item name="android:paddingStart">@dimen/vk_space_s</item>
+        <item name="android:paddingEnd">@dimen/vk_space_s</item>
+        <item name="android:singleLine">true</item>
+    </style>
 </resources>
