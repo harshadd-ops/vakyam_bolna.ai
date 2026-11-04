@@ -1,263 +1,325 @@
 package com.demo.opencv.AI
 
 import com.demo.opencv.UserDataManager
-import com.demo.opencv.textEntry.TextEntryManager
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.atomic.AtomicLong
 
+/** End-to-end call flows against the scripted transport and hand-made Bolna replies. */
 class BolnaManagerTest {
 
-    @Test
-    fun testNormalizePhoneE164HandlesIndianAndInternationalFormats() {
-        assertEquals("+919876543210", BolnaManager.normalizePhoneE164("9876543210"))
-        assertEquals("+919876543210", BolnaManager.normalizePhoneE164("09876543210"))
-        assertEquals("+919876543210", BolnaManager.normalizePhoneE164("91 98765-43210"))
-        assertEquals("+919876543210", BolnaManager.normalizePhoneE164("+91 (987) 654-3210"))
-        assertEquals("+14155552671", BolnaManager.normalizePhoneE164("+1 415-555-2671"))
-        assertEquals("+447911123456", BolnaManager.normalizePhoneE164("00447911123456"))
-        assertEquals("", BolnaManager.normalizePhoneE164(""))
-        assertEquals("", BolnaManager.normalizePhoneE164(null))
+    private class FakeStore(var config: BolnaManager.Config) : BolnaManager.Store, BolnaManager.FingerprintAware {
+        var fingerprint = ""
+        var dispositions = ""
+        var seen = ""
+        override fun load() = config
+        override fun saveAgentIds(outboundId: String, inboundId: String, fingerprint: String, dispositionsFor: String) {
+            config = config.copy(agentId = outboundId, inboundAgentId = inboundId)
+            this.fingerprint = fingerprint
+            dispositions = dispositionsFor
+        }
+        override fun dispositionsFor() = dispositions
+        override fun inboundSeen() = seen
+        override fun saveInboundSeen(value: String) { seen = value }
+        override fun savedFingerprint() = fingerprint
+        override fun recentPhrases() = listOf("Mujhe paani chahiye.")
     }
 
-    @Test
-    fun testResolveIsoLanguageCodeMapsEnglishHinglishAndAllIndianLanguages() {
-        assertEquals("en", BolnaManager.resolveIsoLanguageCode("English", "I want to read a book."))
-        assertEquals("hi", BolnaManager.resolveIsoLanguageCode("Hinglish", "I want water."))
-        assertEquals("hi", BolnaManager.resolveIsoLanguageCode("Hindi", "Hello"))
-        assertEquals("hi", BolnaManager.resolveIsoLanguageCode("English", "Mujhe paani chahiye"))
-        assertEquals("mr", BolnaManager.resolveIsoLanguageCode("Marathi", "Mala paani pahije"))
-        assertEquals("ta", BolnaManager.resolveIsoLanguageCode("Tamil", "Thanneer vendum"))
-        assertEquals("te", BolnaManager.resolveIsoLanguageCode("Telugu", "Manchi neellu kavali"))
-        assertEquals("bn", BolnaManager.resolveIsoLanguageCode("Bengali", "Aamar jol chai"))
-        assertEquals("gu", BolnaManager.resolveIsoLanguageCode("Gujarati", "Mane paani joiye"))
-        assertEquals("kn", BolnaManager.resolveIsoLanguageCode("Kannada", "Nanage neeru beku"))
-        assertEquals("ml", BolnaManager.resolveIsoLanguageCode("Malayalam", "Enikku vellam venam"))
-        assertEquals("pa", BolnaManager.resolveIsoLanguageCode("Punjabi", "Mainu paani chahida"))
-        assertEquals("od", BolnaManager.resolveIsoLanguageCode("Odia", "Mate pani dorkar"))
+    /** Records requests and answers them from a script. */
+    private class ScriptedTransport(val handler: (method: String, path: String, body: String?) -> BolnaTransport.Response) : BolnaTransport {
+        override val simulated = false
+        val requests = ArrayList<Triple<String, String, String?>>()
+        override fun request(method: String, path: String, apiKey: String, body: String?): BolnaTransport.Response {
+            requests += Triple(method, path, body)
+            return handler(method, path, body)
+        }
     }
 
-    @Test
-    fun testResolveFacialToneMapsExpressionAndUrgency() {
-        assertEquals("URGENT", BolnaManager.resolveFacialTone(0.8f, "CRITICAL"))
-        assertEquals("WARM", BolnaManager.resolveFacialTone(0.75f, "NORMAL"))
-        assertEquals("CALM", BolnaManager.resolveFacialTone(0.20f, "NORMAL"))
-        assertEquals("CALM", BolnaManager.resolveFacialTone(null, "ELEVATED"))
+    private fun steppingClock(stepMs: Long = 700): () -> Long {
+        val t = AtomicLong(1_000_000)
+        return { t.addAndGet(stepMs) }
     }
 
-    @Test
-    fun testDetectUrgencyLevelClassifiesCriticalElevatedAndNormal() {
-        assertEquals("CRITICAL", BolnaManager.detectUrgencyLevel("I feel extreme pain in my chest."))
-        assertEquals("CRITICAL", BolnaManager.detectUrgencyLevel("Mujhe bahut zyada dard ho raha hai aur dawai chahiye."))
-        assertEquals("CRITICAL", BolnaManager.detectUrgencyLevel("Caregiver, the phone is overheating. Please unplug the charger."))
-        assertEquals("ELEVATED", BolnaManager.detectUrgencyLevel("Mujhe paani peena hai."))
-        assertEquals("ELEVATED", BolnaManager.detectUrgencyLevel("I want to go to the bathroom."))
-        assertEquals("NORMAL", BolnaManager.detectUrgencyLevel("I want to listen to music."))
-        assertEquals("NORMAL", BolnaManager.detectUrgencyLevel(""))
-        assertEquals("NORMAL", BolnaManager.detectUrgencyLevel(null))
-    }
+    private fun manager(transport: BolnaTransport = HttpBolnaTransport(), clock: () -> Long = steppingClock()) =
+        BolnaManager(transport, poster = { it.run() }, pollIntervalMs = 1, inboundIntervalMs = 1, clock = clock)
+
+    private val demoConfig = BolnaManager.Config(
+        apiKey = "", agentId = "", caregiverPhone = "9876543210", emergencyPhone = "+919811111111",
+        patientName = "Rajesh", demoMode = true,
+    )
 
     @Test
-    fun testBuildCallPayloadJsonMatchesBolnaV2SchemaWithLanguageAgentData() {
-        val request = BolnaManager.BolnaCallRequest(
-            agentId = "agent-uuid-1234",
-            recipientPhoneNumber = "9876543210",
-            fromPhoneNumber = "+918012345678",
-            patientName = "Rajesh",
-            patientSentence = "Mujhe paani chahiye.",
-            rawKeywords = "paani, chahiye",
-            language = "Hinglish",
-            urgencyLevel = BolnaManager.detectUrgencyLevel("Mujhe paani chahiye."),
-            recentPhrases = listOf("Mujhe paani chahiye.", "Main theek hoon.")
+    fun simulatedCallWalksEveryPhaseAndBringsBackTheCaregiversQuestion() = runBlocking {
+        val m = manager()
+        val updates = ArrayList<BolnaManager.CallUpdate>()
+        m.addListener { updates += it }
+        val store = FakeStore(demoConfig)
+
+        val result = m.runOutbound(store, store.config, BolnaManager.CallSpec("Mujhe paani chahiye.", "paani"), "+919876543210")
+
+        assertTrue(result.success)
+        assertEquals("completed", result.status)
+        assertEquals("Kya aapko garam paani chahiye?", result.caregiverQuestionForPatient)
+        val phases = updates.map { it.phase }.distinct()
+        assertEquals(
+            listOf(BolnaManager.Phase.DIALING, BolnaManager.Phase.QUEUED, BolnaManager.Phase.RINGING,
+                BolnaManager.Phase.IN_PROGRESS, BolnaManager.Phase.WRAPPING_UP, BolnaManager.Phase.COMPLETED),
+            phases,
         )
-
-        val json = BolnaManager.buildCallPayloadJson(request)
-
-        assertEquals("agent-uuid-1234", BolnaManager.extractJsonString(json, "agent_id"))
-        assertEquals("+919876543210", BolnaManager.extractJsonString(json, "recipient_phone_number"))
-        assertEquals("+918012345678", BolnaManager.extractJsonString(json, "from_phone_number"))
-
-        val userDataObj = BolnaManager.extractJsonObject(json, "user_data")
-        assertNotNull(userDataObj)
-        assertEquals("Rajesh", BolnaManager.extractJsonString(userDataObj!!, "patient_name"))
-        assertEquals("Mujhe paani chahiye.", BolnaManager.extractJsonString(userDataObj, "patient_sentence"))
-        assertEquals("paani, chahiye", BolnaManager.extractJsonString(userDataObj, "raw_keywords"))
-        assertEquals("ELEVATED", BolnaManager.extractJsonString(userDataObj, "urgency_level"))
-        assertEquals("CALM", BolnaManager.extractJsonString(userDataObj, "facial_tone"))
-        assertEquals("Hinglish", BolnaManager.extractJsonString(userDataObj, "language"))
-        assertEquals("Mujhe paani chahiye. | Main theek hoon.", BolnaManager.extractJsonString(userDataObj, "recent_phrases"))
-        assertEquals("Vakyam_AAC_v2", BolnaManager.extractJsonString(userDataObj, "app_source"))
-
-        val agentDataObj = BolnaManager.extractJsonObject(json, "agent_data")
-        assertNotNull(agentDataObj)
-        assertEquals("hi", BolnaManager.extractJsonString(agentDataObj!!, "language"))
-        assertNull("agent_data must obey oneOf (language OR voice_id, never both)", BolnaManager.extractJsonString(agentDataObj, "voice_id"))
+        val last = updates.last()
+        assertTrue(last.simulated)
+        assertTrue(last.finished)
+        assertEquals("Kya aapko garam paani chahiye?", last.questionForPatient)
+        assertEquals("+919876543210", last.answerBackNumber)
+        assertTrue(last.reply!!.startsWith("She is coming in 2 minutes"))
     }
 
     @Test
-    fun testBuildCallPayloadJsonHonorsAgentDataOneOfVoiceIdRule() {
-        val request = BolnaManager.BolnaCallRequest(
-            agentId = "agent-uuid-5678",
-            recipientPhoneNumber = "+919876543210",
-            patientSentence = "I need my medicine now.",
-            language = "English",
-            overrideVoiceId = "rohan"
-        )
-
-        val json = BolnaManager.buildCallPayloadJson(request)
-        val agentDataObj = BolnaManager.extractJsonObject(json, "agent_data")
-        assertNotNull(agentDataObj)
-        assertEquals("rohan", BolnaManager.extractJsonString(agentDataObj!!, "voice_id"))
-        assertNull("agent_data must omit language when voice_id is provided", BolnaManager.extractJsonString(agentDataObj, "language"))
+    fun replyCallsNeverAskThePatientAnotherQuestion() = runBlocking {
+        val m = manager()
+        val updates = ArrayList<BolnaManager.CallUpdate>()
+        m.addListener { updates += it }
+        val store = FakeStore(demoConfig)
+        m.runOutbound(store, store.config,
+            BolnaManager.CallSpec("Rajesh answered YES", kind = BolnaPayloads.CallKind.REPLY), "+919876543210")
+        assertNull(updates.last().questionForPatient)
+        assertEquals(BolnaManager.Phase.COMPLETED, updates.last().phase)
     }
 
     @Test
-    fun testBuildV2AgentConfigJsonUses2DPipelinesAndSarvamBulbulV3() {
-        val json = BolnaManager.buildV2AgentConfigJson(
-            agentName = "Vakyam_Test_Envoy",
-            webhookUrl = "https://example.org/bolna/webhook",
-            sarvamVoiceId = "simran",
-            sarvamVoiceName = "Simran",
-            sarvamModel = "bulbul:v3",
-            transferPhoneNumber = "9876543210"
-        )
-
-        assertTrue(json.contains("\"agent_name\":\"Vakyam_Test_Envoy\""))
-        assertTrue(json.contains("\"webhook_url\":\"https://example.org/bolna/webhook\""))
-        assertTrue("Bolna V2 requires a 2D array for toolchain.pipelines", json.contains("\"pipelines\":[[\"transcriber\",\"llm\",\"synthesizer\"]]"))
-        assertTrue(json.contains("\"provider\":\"sarvam\""))
-        assertTrue(json.contains("\"model\":\"saaras:v4\""))
-        assertTrue(json.contains("\"language\":\"hi\""))
-        assertTrue(json.contains("\"model\":\"bulbul:v3\""))
-        assertTrue(json.contains("\"voice\":\"Simran\""))
-        assertTrue(json.contains("\"voice_id\":\"simran\""))
-        assertTrue(json.contains("\"call_transfer_number\":\"+919876543210\""))
-        assertTrue(json.contains("\"incremental_delay\":100"))
-        assertTrue(json.contains("\"number_of_words_for_interruption\":2"))
-        assertTrue(json.contains("\"task_type\":\"summarization\""))
-        assertTrue(json.contains("\"task_type\":\"extraction\""))
-    }
-
-    @Test
-    fun testParseExecutionResponseHandlesNonTerminalCallDisconnectedWithoutExtractedData() {
-        val disconnectedPendingExtraction = """
-            {
-              "id": "exec-001",
-              "status": "call-disconnected",
-              "transcript": "Agent: Namaste, Rajesh needs water.\nUser: Okay I am coming.",
-              "extracted_data": null
+    fun provisioningCreatesBothAgentsThenUpdatesWithoutDuplicatingExtractions() = runBlocking {
+        var agents = 0
+        val t = ScriptedTransport { method, path, _ ->
+            when {
+                method == "POST" && path == "/v2/agent" -> BolnaTransport.Response(201, """{"agent_id":"agent-${++agents}","state":"created"}""")
+                method == "PUT" -> BolnaTransport.Response(200, """{"state":"updated"}""")
+                path == "/dispositions/bulk" -> BolnaTransport.Response(201, """{"ids":["a"]}""")
+                else -> BolnaTransport.Response(404, "")
             }
-        """.trimIndent()
+        }
+        val m = manager(t)
+        val store = FakeStore(demoConfig.copy(apiKey = "bn-test", demoMode = false))
 
-        val status = BolnaManager.parseExecutionResponse(disconnectedPendingExtraction)
-        assertEquals("exec-001", status.executionId)
-        assertEquals("call-disconnected", status.status)
-        assertFalse("call-disconnected with null extracted_data must remain non-terminal until extraction finishes", status.terminal)
+        val first = m.provisionAgents(store)
+        assertTrue(first.message, first.ok)
+        assertEquals("agent-1", store.config.agentId)
+        assertEquals("agent-2", store.config.inboundAgentId)
+        assertEquals(2, t.requests.count { it.second == "/dispositions/bulk" })
+        assertEquals(store.config.agentSettings.fingerprint(), store.fingerprint)
+
+        val outboundBody = BolnaJson.parseObject(t.requests.first { it.second == "/v2/agent" }.third)!!
+        assertEquals("{opening_line}", outboundBody.obj("agent_config")!!.str("agent_welcome_message"))
+
+        t.requests.clear()
+        val second = m.provisionAgents(store)
+        assertTrue(second.ok)
+        assertEquals(listOf("PUT", "PUT"), t.requests.filter { it.second.startsWith("/v2/agent") }.map { it.first })
+        assertEquals(0, t.requests.count { it.second == "/dispositions/bulk" })
     }
 
     @Test
-    fun testParseExecutionResponseExtractsCaregiverResponseAndYesNoQuestionWhenCompleted() {
-        val completedJson = """
-            {
-              "id": "exec-002",
-              "status": "completed",
-              "transcript": "Agent: Rajesh says he needs water.\nCaregiver: I am bringing it in two minutes. Should I bring warm water?",
-              "extracted_data": {
-                "caregiver_response": "Caregiver is bringing water in 2 minutes.",
-                "caregiver_eta_minutes": 2,
-                "caregiver_question_for_patient": "Should I bring warm water?"
-              }
+    fun provisioningRecreatesAnAgentDeletedFromTheDashboard() = runBlocking {
+        val t = ScriptedTransport { method, path, _ ->
+            when {
+                method == "PUT" -> BolnaTransport.Response(404, """{"message":"Agent not found"}""")
+                method == "POST" && path == "/v2/agent" -> BolnaTransport.Response(201, """{"agent_id":"fresh","state":"created"}""")
+                else -> BolnaTransport.Response(201, "{}")
             }
-        """.trimIndent()
-
-        val status = BolnaManager.parseExecutionResponse(completedJson)
-        assertEquals("exec-002", status.executionId)
-        assertEquals("completed", status.status)
-        assertTrue(status.terminal)
-        assertEquals("Caregiver is bringing water in 2 minutes.", status.caregiverResponse)
-        assertEquals("Should I bring warm water?", status.caregiverQuestionForPatient)
+        }
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", demoMode = false, agentId = "gone", inboundAgentId = "gone2"))
+        assertTrue(manager(t).provisionAgents(store).ok)
+        assertEquals("fresh", store.config.agentId)
     }
 
     @Test
-    fun testExtractCaregiverYesNoQuestionFallsBackToTranscriptAndIgnoresAgentLines() {
-        val transcript = """
-            Agent: Do you hear me clearly?
-            Caregiver: Yes I hear you. Kya aapko garam paani chahiye?
-            Agent: Thank you, I will ask the patient.
-        """.trimIndent()
+    fun missedSosEscalatesToTheEmergencyContact() = runBlocking {
+        val dialled = ArrayList<String>()
+        val t = ScriptedTransport { method, path, body ->
+            when {
+                method == "POST" && path == "/call" -> {
+                    val to = BolnaJson.parseObject(body)!!.str("recipient_phone_number")!!
+                    dialled += to
+                    BolnaTransport.Response(200, """{"status":"queued","execution_id":"exec-${dialled.size}"}""")
+                }
+                path == "/executions/exec-1" -> BolnaTransport.Response(200, """{"id":"exec-1","status":"no-answer"}""")
+                path == "/executions/exec-2" -> BolnaTransport.Response(200,
+                    """{"id":"exec-2","status":"completed","extracted_data":{"Vakyam":{"caregiver_response":{"subjective":"Calling an ambulance now.","objective":null,"status":"completed"}}}}""")
+                else -> BolnaTransport.Response(404, "")
+            }
+        }
+        val m = manager(t)
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", agentId = "agent", demoMode = false))
+        val result = m.runOutbound(store, store.config,
+            BolnaManager.CallSpec("Help", tone = FacialTone.URGENT, kind = BolnaPayloads.CallKind.SOS), "+919876543210")
 
-        val extracted = BolnaManager.extractCaregiverYesNoQuestion("none", transcript)
-        assertEquals("Kya aapko garam paani chahiye?", extracted)
+        assertEquals(listOf("+919876543210", "+919811111111"), dialled)
+        assertTrue(result.success)
+        assertEquals("Calling an ambulance now.", result.caregiverResponse)
+        val sosBody = BolnaJson.parseObject(t.requests.first { it.second == "/call" }.third)!!
+        assertEquals("CRITICAL", sosBody.obj("user_data")!!.str("urgency_level"))
+        assertEquals("SOS", sosBody.obj("user_data")!!.str("message_kind"))
+        assertEquals("shreya", sosBody.obj("agent_data")!!.str("voice_id"))
     }
 
     @Test
-    fun testTriggerOutboundCallGracefullyHandlesNullContextAndGeneratingPlaceholder() {
+    fun ordinaryMissedCallDoesNotEscalate() = runBlocking {
+        val t = ScriptedTransport { method, path, _ ->
+            if (method == "POST") BolnaTransport.Response(200, """{"execution_id":"e1"}""")
+            else BolnaTransport.Response(200, """{"id":"e1","status":"busy"}""")
+        }
+        val m = manager(t)
+        val updates = ArrayList<BolnaManager.CallUpdate>()
+        m.addListener { updates += it }
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", agentId = "agent", demoMode = false))
+        val result = m.runOutbound(store, store.config, BolnaManager.CallSpec("I want water"), "+919876543210")
+        assertFalse(result.success)
+        assertEquals(1, t.requests.count { it.second == "/call" })
+        assertEquals("Line busy", updates.last().message)
+    }
+
+    @Test
+    fun rejectedVoiceIsRetriedWithoutTheOverride() = runBlocking {
+        var calls = 0
+        val t = ScriptedTransport { method, _, body ->
+            if (method == "POST") {
+                calls++
+                if (BolnaJson.parseObject(body)!!.containsKey("agent_data"))
+                    BolnaTransport.Response(400, """{"message":"Provided voice is not available for the provider"}""")
+                else BolnaTransport.Response(200, """{"execution_id":"e9"}""")
+            } else BolnaTransport.Response(200, """{"id":"e9","status":"completed"}""")
+        }
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", agentId = "agent", demoMode = false))
+        val result = manager(t).runOutbound(store, store.config,
+            BolnaManager.CallSpec("Please come", tone = FacialTone.URGENT), "+919876543210")
+        assertTrue(result.success)
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun callDisconnectedWaitsForCompletedExtractions() = runBlocking {
+        var polls = 0
+        val t = ScriptedTransport { method, _, _ ->
+            if (method == "POST") BolnaTransport.Response(200, """{"execution_id":"e2"}""")
+            else {
+                polls++
+                if (polls < 3) BolnaTransport.Response(200, """{"id":"e2","status":"call-disconnected","extracted_data":null}""")
+                else BolnaTransport.Response(200, """{"id":"e2","status":"completed","extracted_data":{"Vakyam":{"caregiver_question_for_patient":{"subjective":"Should I call the doctor?","status":"completed"}}}}""")
+            }
+        }
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", agentId = "agent", demoMode = false))
+        val result = manager(t).runOutbound(store, store.config, BolnaManager.CallSpec("I have pain"), "+919876543210")
+        assertEquals(3, polls)
+        assertEquals("Should I call the doctor?", result.caregiverQuestionForPatient)
+    }
+
+    @Test
+    fun inboundMonitorSkipsOldCallsAndSurfacesNewOnes() = runBlocking {
+        val m = manager()
+        val updates = ArrayList<BolnaManager.CallUpdate>()
+        m.addListener { updates += it }
+        val store = FakeStore(demoConfig)
+        val sim = m.simulator()
+
+        val old = sim.simulateIncomingCall("+919800000001")
+        repeat(40) { m.pollInboundOnce(store) } // finishes the old call while... it was seen live; let it complete
+        updates.clear()
+        store.seen = old // as if it was shown before
+
+        sim.simulateIncomingCall("+919822222222")
+        var surfaced = 0
+        repeat(60) { surfaced += m.pollInboundOnce(store) }
+        assertEquals(1, surfaced)
+        val done = updates.last()
+        assertTrue(done.inbound)
+        assertTrue(done.finished)
+        assertEquals("+919822222222", done.answerBackNumber)
+        assertEquals("Kya main aate hue aapke liye dawai le aaun?", done.questionForPatient)
+        assertTrue(updates.any { it.phase.live })
+    }
+
+    @Test
+    fun inboundBaselineDoesNotReplayCallsFromBeforeMonitoring() = runBlocking {
+        val clock = steppingClock(5_000)
+        val m = manager(clock = clock)
+        val sim = m.simulator()
+        sim.simulateIncomingCall()
+        clock(); clock(); clock(); clock(); clock() // well past completion
+        val store = FakeStore(demoConfig)
+        assertEquals(0, m.pollInboundOnce(store))
+        assertTrue(store.seen.isNotEmpty())
+    }
+
+    @Test
+    fun unconfiguredCallFailsWithAClearMessage() {
+        val m = manager()
+        val updates = ArrayList<BolnaManager.CallUpdate>()
+        m.addListener { updates += it }
+        var result: BolnaManager.BolnaCallResult? = null
+        m.placeCall(FakeStore(BolnaManager.Config(apiKey = "", agentId = "", caregiverPhone = "")),
+            BolnaManager.CallSpec("I want water")) { result = it }
+        assertEquals("unconfigured", result!!.status)
+        assertTrue(updates.single().message.contains("Bolna API key"))
+    }
+
+    @Test
+    fun generatingPlaceholderAndNullContextAreSafeNoOps() {
         val manager = BolnaManager.getInstance()
+        var skipped: BolnaManager.BolnaCallResult? = null
+        manager.triggerOutboundCall(null, "Generating...", "water", "English", { skipped = it })
+        assertEquals("skipped", skipped!!.status)
 
-        var callbackResult: BolnaManager.BolnaCallResult? = null
-        manager.triggerOutboundCall(null, "Generating...", "water", "English") {
-            callbackResult = it
-        }
-        val skipped = callbackResult
-        assertNotNull(skipped)
-        assertFalse(skipped!!.success)
-        assertEquals("skipped", skipped.status)
-
-        var nullCtxResult: BolnaManager.BolnaCallResult? = null
-        manager.triggerOutboundCall(null, "I want water.", "water", "English") {
-            nullCtxResult = it
-        }
-        val uninit = nullCtxResult
-        assertNotNull(uninit)
-        assertFalse(uninit!!.success)
-        assertEquals("uninitialized", uninit.status)
+        var uninitialised: BolnaManager.BolnaCallResult? = null
+        manager.triggerOutboundCall(null, "I want water.", "water", "English", { uninitialised = it })
+        assertEquals("uninitialized", uninitialised!!.status)
     }
 
     @Test
-    fun testParseExecutionResponseTerminalErrorAndInProgressStates() {
-        val inProgress = BolnaManager.parseExecutionResponse("""{"id":"exec-10","status":"in-progress"}""")
-        assertEquals("in-progress", inProgress.status)
-        assertFalse(inProgress.terminal)
-
-        val noAnswer = BolnaManager.parseExecutionResponse("""{"id":"exec-11","status":"no-answer","error_message":"Recipient did not pick up"}""")
-        assertEquals("no-answer", noAnswer.status)
-        assertTrue(noAnswer.terminal)
-        assertEquals("Recipient did not pick up", noAnswer.errorMessage)
+    fun configReportsWhatIsMissing() {
+        assertEquals("Bolna API key", BolnaManager.Config("", "a", caregiverPhone = "9876543210").missingForCall())
+        assertTrue(BolnaManager.Config("bn", "", caregiverPhone = "9876543210").missingForCall()!!.startsWith("Outbound agent"))
+        assertEquals("Caregiver phone", BolnaManager.Config("bn", "a", caregiverPhone = "").missingForCall())
+        assertNull(BolnaManager.Config("bn", "a", caregiverPhone = "9876543210").missingForCall())
+        assertNull(BolnaManager.Config("", "", caregiverPhone = "", demoMode = true).missingForCall())
     }
 
     @Test
-    fun testTextEntryManagerFinishedModeRightGazeInvokesBolnaWithoutLeavingFinishedScreen() {
-        val manager = TextEntryManager()
-        manager.displays.finished = true
-
-        // Input 2 (Right Gaze / Call via Bolna) must keep finished = true
-        manager.manageUserInput(2, false)
-        assertTrue(manager.displays.finished)
-
-        // Input 5 (Right-Up Gaze / Back) returns to typing
-        manager.manageUserInput(5, false)
-        assertFalse(manager.displays.finished)
+    fun errorTextReadsBolnaAndValidationErrors() {
+        assertEquals("HTTP 400: bad voice", BolnaManager.errorText(BolnaTransport.Response(400, """{"message":"bad voice"}""")))
+        assertEquals("HTTP 422: field required",
+            BolnaManager.errorText(BolnaTransport.Response(422, """{"detail":[{"msg":"field required"}]}""")))
+        assertEquals("HTTP 500", BolnaManager.errorText(BolnaTransport.Response(500, "")))
     }
 
     @Test
-    fun testUserDataManagerBolnaSettingsPersistInMemoryWithoutDataStore() {
+    fun userDataManagerBolnaSettingsWorkWithoutDataStore() {
         val udm = UserDataManager()
         assertEquals("", udm.bolnaApiKey)
-        assertEquals("", udm.bolnaAgentId)
-        assertEquals("", udm.bolnaCaregiverPhone)
         assertEquals("Patient", udm.bolnaPatientName)
+        assertEquals("hi", udm.bolnaCallLanguage)
+        assertEquals("simran", udm.bolnaVoiceId)
+        assertTrue(udm.isBolnaReplyByCall)
+        assertFalse(udm.isBolnaInboundMonitor)
+        assertFalse(udm.isBolnaDemoMode)
 
-        udm.bolnaApiKey = "  bn-live-secret-key  "
-        udm.bolnaAgentId = "  agent-123  "
-        udm.bolnaCaregiverPhone = " +919876543210 "
+        udm.bolnaApiKey = "  bn-secret  "
         udm.bolnaPatientName = "  Aarav  "
-
-        assertEquals("bn-live-secret-key", udm.bolnaApiKey)
-        assertEquals("agent-123", udm.bolnaAgentId)
-        assertEquals("+919876543210", udm.bolnaCaregiverPhone)
+        udm.bolnaCallLanguage = " mr "
+        udm.bolnaEmergencyPhone = "+919811111111"
+        udm.isBolnaDemoMode = true
+        assertEquals("bn-secret", udm.bolnaApiKey)
+        assertEquals("bn-secret", udm.effectiveBolnaApiKey)
         assertEquals("Aarav", udm.bolnaPatientName)
+        assertEquals("mr", udm.bolnaCallLanguage)
+        assertTrue(udm.isBolnaDemoMode)
+
+        val config = BolnaManager.AppStore(udm).load()
+        assertEquals("mr", config.callLanguage)
+        assertEquals("+919811111111", config.emergencyPhone)
+        assertNotNull(config.agentSettings)
     }
 }
