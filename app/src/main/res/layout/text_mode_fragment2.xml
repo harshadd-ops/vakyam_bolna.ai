@@ -456,7 +456,7 @@
         android:layout_marginEnd="@dimen/vk_half_gutter"
         android:background="@drawable/gaze_option_bg_2"
         android:text="@string/TextEntry_Sos"
-        android:textColor="@color/vk_emergency"
+        android:textColor="@color/vk_emergency_text"
         android:translationZ="22dp"
         android:visibility="invisible"
         app:layout_constraintBottom_toTopOf="@id/speakButton"

@@ -407,6 +407,7 @@
                 android:orientation="horizontal">
 
                 <CheckBox
+                    android:buttonTint="@color/check_tint"
                     android:id="@+id/bolnaReplyByCallCheck"
                     style="@style/Vk.Text.Caption"
                     android:layout_width="0dp"
@@ -415,6 +416,7 @@
                     android:text="@string/Bolna_ReplyByCall" />
 
                 <CheckBox
+                    android:buttonTint="@color/check_tint"
                     android:id="@+id/bolnaInboundMonitorCheck"
                     style="@style/Vk.Text.Caption"
                     android:layout_width="0dp"
@@ -423,6 +425,7 @@
                     android:text="@string/Bolna_InboundMonitor" />
 
                 <CheckBox
+                    android:buttonTint="@color/check_tint"
                     android:id="@+id/bolnaDemoModeCheck"
                     style="@style/Vk.Text.Caption"
                     android:layout_width="0dp"

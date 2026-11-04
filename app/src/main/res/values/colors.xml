@@ -1,53 +1,73 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Low-strain palette. The screen is read for hours by someone who cannot look away from it, so:
-    - dark text on a light ground (small pupil, sharper focus), but warm paper instead of white to cut glare
-    - ink is a deep green-grey, never pure black, to avoid halation at the edges of bold letters
-    - hues sit in the green-yellow band the eye focuses with least effort; no saturated blue or violet
-    - every screen has the same overall brightness so the pupil is not re-adapting on each page change
-    - amber marks what is being selected, soft green what was selected, red is kept for emergencies only
-    Dim-room counterparts live in values-night/colors.xml.
+    One quiet dark palette, taken from vakyam.duckdns.org and checked against the research on screen
+    strain. The patient may look at this screen for hours, often lying in a dim room, and cannot look
+    away from it.
+
+    - Dark mode: in controlled studies, reading in dark mode gave less visual fatigue (higher blink rate,
+      steadier pupil) than light mode at both 3 lux and 450 lux (Xie et al., IEEE Access 2021; Int. J.
+      Human-Computer Interaction 2024). Screen luminance matters more than polarity, so large areas stay
+      dim and only small or brief things are bright.
+    - Never pure black on pure white: white text on true black blooms (halation), worst for people with
+      astigmatism. Ground is charcoal (#0E0E11), ink is off-white (#ECECEF): about 16:1, well above the
+      7:1 WCAG AAA level, without the glare of 21:1.
+    - Neutral greys: the 2024 study found a very warm 2800 K white the most tiring, 4500-6500 K the least,
+      so the greys carry no strong tint.
+    - No large saturated blue: short wavelengths scatter most inside the eye and add glare.
+    - One warm accent, orange, for "this is being chosen" and "this was chosen". Against charcoal it
+      differs strongly in brightness as well as hue, so it reads for every kind of colour blindness;
+      every state also changes the outline width, so nothing depends on colour alone. Red is kept for
+      emergencies, and is never paired with green to mean yes / no.
+    - Every screen shares the same ground, so the pupil does not re-adapt on each page change.
+    The app always uses this palette (UserDataManager forces night mode), whatever the phone's theme.
 -->
 <resources>
     <!-- Grounds -->
-    <color name="vk_canvas">#F1EEE4</color>
-    <color name="vk_surface">#FAF8F1</color>
-    <color name="vk_surface_tint">#D5E4DB</color>
-    <color name="vk_track">#DDD9CB</color>
-    <color name="vk_scrim">#A626342F</color>
+    <color name="vk_canvas">#0E0E11</color>
+    <color name="vk_surface">#16161A</color>
+    <color name="vk_surface_tint">#1C1C21</color>
+    <color name="vk_track">#26262D</color>
+    <color name="vk_scrim">#D908080A</color>
+    <color name="vk_hairline">#2A2A31</color>
 
     <!-- Gaze tiles and keys -->
-    <color name="vk_key">#DAE5D1</color>
-    <color name="vk_key_alt">#E8DEC8</color>
-    <color name="vk_key_selecting">#EDC565</color>
-    <color name="vk_key_selected">#B9DAAE</color>
-    <color name="vk_outline">#768675</color>
+    <color name="vk_key">#19191E</color>
+    <color name="vk_key_alt">#202026</color>
+    <color name="vk_key_selecting">#2B1A10</color>
+    <color name="vk_key_selected">#5A2E12</color>
+    <color name="vk_outline">#2C2C33</color>
+    <!-- The one accent: active tiles, the speaking dot, focus rings -->
+    <color name="vk_brand_orange">#FF7F24</color>
 
-    <!-- Text -->
-    <color name="vk_ink">#26342F</color>
-    <color name="vk_ink_soft">#4C5D56</color>
-    <color name="vk_ink_muted">#5C6E66</color>
+    <!-- Text: off-white, never pure white -->
+    <color name="vk_ink">#ECECEF</color>
+    <color name="vk_ink_soft">#B6B6BE</color>
+    <color name="vk_ink_muted">#8B8B95</color>
 
-    <!-- Navigation bar and buttons -->
-    <color name="vk_chrome">#34463F</color>
-    <color name="vk_accent">#48615A</color>
-    <color name="vk_on_chrome">#F4F1E8</color>
+    <!-- Top bar and buttons: neutral, so the accent stays meaningful -->
+    <color name="vk_chrome">#0E0E11</color>
+    <color name="vk_accent">#26262D</color>
+    <color name="vk_on_chrome">#ECECEF</color>
 
-    <!-- Direction badges on gaze tiles: quiet until the tile is being selected -->
-    <color name="vk_badge">#EEF2EA</color>
-    <color name="vk_badge_ink">#34463F</color>
+    <!-- Direction badges on gaze tiles: quiet line eyes, as on the website -->
+    <color name="vk_badge">#202026</color>
+    <color name="vk_badge_ink">#9A9AA3</color>
 
-    <!-- Top bar: the current screen is a light pill joined in colour to the page -->
-    <color name="vk_tab_idle_text">#C9D3CC</color>
+    <!-- Top bar: the current screen is a light pill with dark text -->
+    <color name="vk_tab_idle_text">#9A9AA3</color>
+    <color name="vk_tab_selected">#E6E6EA</color>
+    <color name="vk_tab_selected_text">#0E0E11</color>
 
-    <!-- Spell keyboard: light flat keys on a warm grey tray, darker function keys -->
-    <color name="vk_tray">#DCD7C8</color>
-    <color name="vk_key_flat">#FBF9F3</color>
-    <color name="vk_key_function">#C9C3B1</color>
-    <color name="vk_key_shadow">#40303A35</color>
+    <!-- Spell keyboard -->
+    <color name="vk_tray">#121215</color>
+    <color name="vk_key_flat">#1C1C21</color>
+    <color name="vk_key_function">#26262D</color>
+    <color name="vk_key_shadow">#66000000</color>
 
     <!-- Status -->
-    <color name="vk_warning">#D2694F</color>
-    <color name="vk_emergency">#C62828</color>
-    <color name="vk_on_emergency">#FFF8F5</color>
+    <color name="vk_warning">#E8772E</color>
+    <color name="vk_emergency">#B4352D</color>
+    <color name="vk_on_emergency">#FFF4F2</color>
+    <!-- Emergency words on a dark tile (a filled red would be too dim to read on charcoal) -->
+    <color name="vk_emergency_text">#FF8A7F</color>
 </resources>

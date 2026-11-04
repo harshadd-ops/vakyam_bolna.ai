@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory;
 import android.os.Build;
 import android.util.Log;
 
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.datastore.preferences.core.MutablePreferences;
 import androidx.datastore.preferences.core.Preferences;
 import androidx.datastore.preferences.core.PreferencesKeys;
@@ -69,6 +70,8 @@ public class UserDataManager extends Application {
     @Override
     public void onCreate() { // initialize the shared preferences
         super.onCreate();
+        // One dark, low-glare palette whatever the phone's theme (res/values/colors.xml says why).
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
         mContext = this;
         dataStore = new RxPreferenceDataStoreBuilder(this, "settings").build();
 
