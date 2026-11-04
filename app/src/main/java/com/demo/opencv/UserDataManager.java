@@ -39,6 +39,10 @@ public class UserDataManager extends Application {
     public final int calibrationTemplateNum = 6;
     private int sensitivity = 20;
     private String language = "English";
+    private String bolnaApiKey = "";
+    private String bolnaAgentId = "";
+    private String bolnaCaregiverPhone = "";
+    private String bolnaPatientName = "Patient";
 
     private Bitmap[] leftCalibrationData;
     private Bitmap[] rightCalibrationData;
@@ -56,6 +60,10 @@ public class UserDataManager extends Application {
         defaultSettings.put("LightingThreshold", "0");
         defaultSettings.put("TextEntryMode", "2");
         defaultSettings.put("Sensitivity", "20");
+        defaultSettings.put("BolnaApiKey", "");
+        defaultSettings.put("BolnaAgentId", "");
+        defaultSettings.put("BolnaCaregiverPhone", "");
+        defaultSettings.put("BolnaPatientName", "Patient");
 
         TypingTest.attach(this);
     }
@@ -79,6 +87,11 @@ public class UserDataManager extends Application {
         lightingThreshold = parseIntOrDefault(getString("LightingThreshold"), 0);
         textEntryMode = parseIntOrDefault(getString("TextEntryMode"), 2);
         sensitivity = parseIntOrDefault(getString("Sensitivity"), 20);
+        bolnaApiKey = getString("BolnaApiKey");
+        bolnaAgentId = getString("BolnaAgentId");
+        bolnaCaregiverPhone = getString("BolnaCaregiverPhone");
+        String savedPatientName = getString("BolnaPatientName");
+        bolnaPatientName = (savedPatientName != null && !savedPatientName.trim().isEmpty()) ? savedPatientName : "Patient";
 
         // get calibration files
         if (getCalibrationFiles(mContext, leftEyeFileNames) != null) {
@@ -119,6 +132,7 @@ public class UserDataManager extends Application {
     }
 
     public void setString(String name, String value) { // write
+        if (dataStore == null) return;
         Preferences.Key<String> preference = PreferencesKeys.stringKey(name); // get the key first
         dataStore.updateDataAsync(prefsIn -> { // update the result
             MutablePreferences mutablePreferences = prefsIn.toMutablePreferences();
@@ -264,5 +278,42 @@ public class UserDataManager extends Application {
         if (rightEyeFileNames != null && index < rightEyeFileNames.length && rightCalibrationData != null && mContext != null) {
             storeCalibrationFile(mContext, rightEyeFileNames[index], rightCalibrationData);
         }
+    }
+
+    public String getBolnaApiKey() {
+        return bolnaApiKey != null ? bolnaApiKey : "";
+    }
+
+    public void setBolnaApiKey(String bolnaApiKey) {
+        this.bolnaApiKey = bolnaApiKey != null ? bolnaApiKey.trim() : "";
+        setString("BolnaApiKey", this.bolnaApiKey);
+    }
+
+    public String getBolnaAgentId() {
+        return bolnaAgentId != null ? bolnaAgentId : "";
+    }
+
+    public void setBolnaAgentId(String bolnaAgentId) {
+        this.bolnaAgentId = bolnaAgentId != null ? bolnaAgentId.trim() : "";
+        setString("BolnaAgentId", this.bolnaAgentId);
+    }
+
+    public String getBolnaCaregiverPhone() {
+        return bolnaCaregiverPhone != null ? bolnaCaregiverPhone : "";
+    }
+
+    public void setBolnaCaregiverPhone(String bolnaCaregiverPhone) {
+        this.bolnaCaregiverPhone = bolnaCaregiverPhone != null ? bolnaCaregiverPhone.trim() : "";
+        setString("BolnaCaregiverPhone", this.bolnaCaregiverPhone);
+    }
+
+    public String getBolnaPatientName() {
+        return (bolnaPatientName != null && !bolnaPatientName.trim().isEmpty()) ? bolnaPatientName : "Patient";
+    }
+
+    public void setBolnaPatientName(String bolnaPatientName) {
+        String cleaned = bolnaPatientName != null ? bolnaPatientName.trim() : "";
+        this.bolnaPatientName = cleaned.isEmpty() ? "Patient" : cleaned;
+        setString("BolnaPatientName", this.bolnaPatientName);
     }
 }

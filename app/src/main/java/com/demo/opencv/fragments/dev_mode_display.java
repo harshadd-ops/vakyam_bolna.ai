@@ -20,11 +20,13 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 
+import com.demo.opencv.AI.BolnaManager;
 import com.demo.opencv.vision.DetectionOutput;
 import com.demo.opencv.R;
 import com.demo.opencv.UIViewModel;
@@ -244,6 +246,76 @@ public class dev_mode_display extends Fragment {
                 styleSimButton(entry.getValue(), s.getSimulations().contains(entry.getKey()));
             }
         });
+
+        // Bolna.ai V2 Caregiver Envoy configuration and live test triggers
+        EditText bolnaApiKeyInput = view.findViewById(R.id.bolnaApiKeyInput);
+        EditText bolnaAgentIdInput = view.findViewById(R.id.bolnaAgentIdInput);
+        EditText bolnaPhoneInput = view.findViewById(R.id.bolnaPhoneInput);
+        EditText bolnaPatientNameInput = view.findViewById(R.id.bolnaPatientNameInput);
+        Button saveBolnaBtn = view.findViewById(R.id.saveBolnaConfigButton);
+        Button testBolnaBtn = view.findViewById(R.id.testBolnaCallButton);
+        Button simBolnaYesNoBtn = view.findViewById(R.id.simulateBolnaYesNoButton);
+        TextView bolnaStatusText = view.findViewById(R.id.bolnaStatusText);
+
+        if (bolnaApiKeyInput != null) bolnaApiKeyInput.setText(userDataManager.getBolnaApiKey());
+        if (bolnaAgentIdInput != null) bolnaAgentIdInput.setText(userDataManager.getBolnaAgentId());
+        if (bolnaPhoneInput != null) bolnaPhoneInput.setText(userDataManager.getBolnaCaregiverPhone());
+        if (bolnaPatientNameInput != null) bolnaPatientNameInput.setText(userDataManager.getBolnaPatientName());
+
+        styleSimButton(saveBolnaBtn, false);
+        styleSimButton(testBolnaBtn, false);
+        styleSimButton(simBolnaYesNoBtn, false);
+
+        if (saveBolnaBtn != null) {
+            saveBolnaBtn.setOnClickListener(v -> {
+                String apiKey = bolnaApiKeyInput != null ? bolnaApiKeyInput.getText().toString() : "";
+                String agentId = bolnaAgentIdInput != null ? bolnaAgentIdInput.getText().toString() : "";
+                String rawPhone = bolnaPhoneInput != null ? bolnaPhoneInput.getText().toString() : "";
+                String normalizedPhone = BolnaManager.normalizePhoneE164(rawPhone);
+                String patientName = bolnaPatientNameInput != null ? bolnaPatientNameInput.getText().toString() : "Patient";
+
+                userDataManager.setBolnaApiKey(apiKey);
+                userDataManager.setBolnaAgentId(agentId);
+                userDataManager.setBolnaCaregiverPhone(normalizedPhone);
+                userDataManager.setBolnaPatientName(patientName);
+                if (bolnaPhoneInput != null) bolnaPhoneInput.setText(normalizedPhone);
+                if (bolnaStatusText != null) {
+                    bolnaStatusText.setText("Bolna V2 config saved · recipient=" + normalizedPhone + " · patient=" + userDataManager.getBolnaPatientName());
+                }
+            });
+        }
+
+        if (testBolnaBtn != null) {
+            testBolnaBtn.setOnClickListener(v -> {
+                if (saveBolnaBtn != null) saveBolnaBtn.performClick();
+                String sampleSentence = "Hinglish".equals(userDataManager.getLanguage())
+                        ? "Mujhe paani chahiye aur thoda dard ho raha hai."
+                        : "I need some water and help adjusting my pillow.";
+                if (bolnaStatusText != null) {
+                    bolnaStatusText.setText("Bolna V2: dispatching outbound call for \"" + sampleSentence + "\"…");
+                }
+                BolnaManager.getInstance().triggerOutboundCall(
+                        requireActivity(),
+                        sampleSentence,
+                        "water, help",
+                        userDataManager.getLanguage(),
+                        result -> {
+                            if (bolnaStatusText != null) {
+                                bolnaStatusText.setText("Bolna V2 [" + result.getStatus() + "]: " + result.getMessage());
+                            }
+                        }
+                );
+            });
+        }
+
+        if (simBolnaYesNoBtn != null) {
+            simBolnaYesNoBtn.setOnClickListener(v -> {
+                String question = "Hinglish".equals(userDataManager.getLanguage())
+                        ? "Kya main abhi aapke kamre mein paani laaun?"
+                        : "Should I bring water to your room right now?";
+                BolnaManager.getInstance().triggerCaregiverYesNoQuestion(requireActivity(), question);
+            });
+        }
     }
 
     /** Implemented by MainActivity, which owns the SensorHealthController. */
