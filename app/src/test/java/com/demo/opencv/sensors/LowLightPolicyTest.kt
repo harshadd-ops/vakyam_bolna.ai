@@ -15,6 +15,23 @@ class LowLightPolicyTest {
     }
 
     @Test
+    fun indoorEveningLitRoomNeverTurnsTheRingOnAndSwitchesItOff() {
+        val p = LowLightPolicy()
+        // Vertical front ALS in an indoor lit room typically reads 5..25 lux.
+        for (t in 0L..20_000L step 500L) assertFalse(p.update(5f, t))
+        assertFalse(p.ringOn)
+
+        // If the ring was turned on in a dark room (1 lux) and adds 12 lux of self-light,
+        // turning on normal indoor lighting (+9 lux -> 21 lux total) switches it off.
+        val active = turnedOn(luxBefore = 1f, offHoldMs = 5_000L)
+        assertFalse(active.update(13f, 5_000L)) // calibrates 12 lux of self-light
+        assertFalse(active.update(21f, 6_000L)) // room light adds 9 lux (> offAboveLux)
+        assertFalse(active.update(21f, 10_999L))
+        assertTrue(active.update(21f, 11_000L))
+        assertFalse(active.ringOn)
+    }
+
+    @Test
     fun darkRoomTurnsTheRingOnAfterTheHold() {
         val p = LowLightPolicy(onHoldMs = 3_000L)
         assertFalse(p.update(2f, 0L))

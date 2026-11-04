@@ -9,8 +9,8 @@ package com.demo.opencv.sensors
  * Call [update] on every lux event and once per second (lux is on-change, the hold timers are not).
  */
 class LowLightPolicy @JvmOverloads constructor(
-    private val onBelowLux: Float = 10f,
-    private val offAboveLux: Float = 30f,
+    private val onBelowLux: Float = 3f,
+    private val offAboveLux: Float = 6f,
     private val absoluteOffLux: Float = 150f,
     private val onHoldMs: Long = 3_000L,
     private val offHoldMs: Long = 5_000L,
@@ -67,6 +67,11 @@ class LowLightPolicy @JvmOverloads constructor(
             if (nowMs - ringOnAtMs < calibrateAfterMs) return false
             ringContributionLux = (lux - luxBeforeRing).coerceIn(0f, MAX_CONTRIBUTION_LUX)
             calibrated = true
+        } else {
+            val observedContribution = (lux - luxBeforeRing).coerceAtLeast(0f)
+            if (observedContribution < ringContributionLux) {
+                ringContributionLux = observedContribution
+            }
         }
         val bright = lux >= absoluteOffLux || lux - ringContributionLux > offAboveLux
         if (!bright) {
