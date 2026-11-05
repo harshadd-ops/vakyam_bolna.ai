@@ -237,15 +237,43 @@ public class BlurryInput {
         return wordPredictions;
     }
 
+    private static Set<String> lowerSet(List<String> words) {
+        Set<String> set = new HashSet<>();
+        if (words != null) {
+            for (String w : words) {
+                if (w != null) set.add(w.toLowerCase());
+            }
+        }
+        return set;
+    }
+
+    private void addUnselectedPrefixMatches(List<String> candidates, String prefix, Set<String> selectedLower, List<String> wordPredictions) {
+        if (candidates == null) return;
+        for (String word : candidates) {
+            if (word != null && word.startsWith(prefix)
+                    && !selectedLower.contains(word.toLowerCase())
+                    && !wordPredictions.contains(word)) {
+                wordPredictions.add(word);
+            }
+        }
+    }
+
+    public HinglishDetector getHinglishDetector() {
+        return hinglishDetector;
+    }
+
     public List<String> getExactMatchingWords(String prefix, List<String> currentWords) {
         List<String> wordPredictions = new ArrayList<>();
         if (prefix == null) return wordPredictions;
 
+        Set<String> selectedLower = lowerSet(currentWords);
         addPrefixMatches(personalFollowers(currentWords), prefix, wordPredictions);
 
-        // With letters typed the question decides; with none, the next word is grammar, so bigrams lead
+        // With letters typed, the question's words lead; with no letters, bigrams lead ("paani" -> "chahiye")
         List<String> contextWords = extendedWordList;
-        if (!prefix.isEmpty()) addPrefixMatches(contextWords, prefix, wordPredictions);
+        if (!prefix.isEmpty()) {
+            addUnselectedPrefixMatches(contextWords, prefix, selectedLower, wordPredictions);
+        }
 
         if (currentWords != null && !currentWords.isEmpty()) {
             String lastWord = currentWords.get(currentWords.size() - 1).toLowerCase();
@@ -262,7 +290,9 @@ public class BlurryInput {
         }
 
         addPrefixMatches(personalWords(), prefix, wordPredictions);
-        if (prefix.isEmpty()) addPrefixMatches(contextWords, prefix, wordPredictions);
+        if (prefix.isEmpty()) {
+            addUnselectedPrefixMatches(contextWords, prefix, selectedLower, wordPredictions);
+        }
         addDictionaryMatches(prefixMatches(wordList, prefix), prefixMatches(hinglishWordList, prefix), currentWords, wordPredictions);
         return wordPredictions;
     }

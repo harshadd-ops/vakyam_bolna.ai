@@ -406,6 +406,26 @@
                 android:layout_marginTop="@dimen/vk_space_s"
                 android:orientation="horizontal">
 
+                <EditText
+                    android:id="@+id/bolnaLiveBridgeUrlInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="2"
+                    android:hint="@string/Bolna_HintLiveBridgeUrl"
+                    android:inputType="textUri" />
+
+                <Button
+                    android:id="@+id/copyBolnaCurlButton"
+                    style="@style/SensorTestButton"
+                    android:layout_marginEnd="0dp"
+                    android:text="@string/Bolna_CopyCurl" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
                 <CheckBox
                     android:buttonTint="@color/check_tint"
                     android:id="@+id/bolnaReplyByCallCheck"
@@ -487,6 +507,11 @@
                     android:id="@+id/simulateBolnaYesNoButton"
                     style="@style/SensorTestButton"
                     android:text="@string/Bolna_SimQuestion" />
+
+                <Button
+                    android:id="@+id/simulateLiveOpenQuestionButton"
+                    style="@style/SensorTestButton"
+                    android:text="@string/Bolna_SimOpenQuestion" />
 
                 <Button
                     android:id="@+id/simulateInboundButton"

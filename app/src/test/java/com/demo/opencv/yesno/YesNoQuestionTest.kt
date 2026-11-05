@@ -66,4 +66,19 @@ class YesNoQuestionTest {
 
     @Test
     fun nullIsNotAQuestion() = assertFalse(YesNoQuestion.isYesNo(null))
+
+    @Test
+    fun isLiveYesNoRejectsMisclassifiedOpenQuestionsAndChoices() {
+        // Even if the LLM misclassifies question_type as "yes_no", open questions or choices must be treated as OPEN
+        assertFalse(YesNoQuestion.isLiveYesNo("aapko khane me kya chahiye?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("What do you want to eat?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("dard kahan ho raha hai?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("Do you want tea or coffee?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("chai ya coffee loge?", "yes_no"))
+
+        // True yes/no questions (including casual Hinglish without 'kya') are accepted when question_type is "yes_no"
+        assertTrue(YesNoQuestion.isLiveYesNo("thanda paani peena hai?", "yes_no"))
+        assertTrue(YesNoQuestion.isLiveYesNo("AC band kar doon?", "yes_no"))
+        assertTrue(YesNoQuestion.isLiveYesNo("Do you want some water?", "open"))
+    }
 }

@@ -259,7 +259,8 @@ public class dev_mode_display extends Fragment {
     // ---------------------------------------------------------------- Bolna
 
     private EditText bolnaApiKeyInput, bolnaPatientNameInput, bolnaPhoneInput, bolnaEmergencyPhoneInput,
-            bolnaFromPhoneInput, bolnaAlertUrlInput, bolnaPhoneNumberIdInput, bolnaAgentIdInput, bolnaInboundAgentIdInput;
+            bolnaFromPhoneInput, bolnaAlertUrlInput, bolnaPhoneNumberIdInput, bolnaAgentIdInput,
+            bolnaInboundAgentIdInput, bolnaLiveBridgeUrlInput;
     private Spinner bolnaLanguageSpinner, bolnaVoiceSpinner;
     private CheckBox bolnaReplyByCallCheck, bolnaInboundMonitorCheck, bolnaDemoModeCheck;
     private TextView bolnaStatusText;
@@ -274,6 +275,7 @@ public class dev_mode_display extends Fragment {
         bolnaPhoneNumberIdInput = view.findViewById(R.id.bolnaPhoneNumberIdInput);
         bolnaAgentIdInput = view.findViewById(R.id.bolnaAgentIdInput);
         bolnaInboundAgentIdInput = view.findViewById(R.id.bolnaInboundAgentIdInput);
+        bolnaLiveBridgeUrlInput = view.findViewById(R.id.bolnaLiveBridgeUrlInput);
         bolnaLanguageSpinner = view.findViewById(R.id.bolnaLanguageSpinner);
         bolnaVoiceSpinner = view.findViewById(R.id.bolnaVoiceSpinner);
         bolnaReplyByCallCheck = view.findViewById(R.id.bolnaReplyByCallCheck);
@@ -307,6 +309,9 @@ public class dev_mode_display extends Fragment {
         bolnaPhoneNumberIdInput.setText(u.getBolnaPhoneNumberId());
         bolnaAgentIdInput.setText(u.getEffectiveBolnaAgentId());
         bolnaInboundAgentIdInput.setText(u.getEffectiveBolnaInboundAgentId());
+        if (bolnaLiveBridgeUrlInput != null) {
+            bolnaLiveBridgeUrlInput.setText(u.getEffectiveBolnaLiveBridgeUrl());
+        }
         bolnaLanguageSpinner.setSelection(BolnaCatalog.languageIndex(u.getBolnaCallLanguage()));
         bolnaVoiceSpinner.setSelection(BolnaCatalog.voiceIndex(u.getBolnaVoiceId()));
         bolnaReplyByCallCheck.setChecked(u.isBolnaReplyByCall());
@@ -329,12 +334,16 @@ public class dev_mode_display extends Fragment {
         Button provision = view.findViewById(R.id.provisionBolnaButton);
         Button check = view.findViewById(R.id.checkBolnaButton);
         Button bind = view.findViewById(R.id.bindInboundButton);
+        Button copyCurl = view.findViewById(R.id.copyBolnaCurlButton);
         Button testCall = view.findViewById(R.id.testBolnaCallButton);
         Button testSos = view.findViewById(R.id.testSosButton);
         Button stop = view.findViewById(R.id.stopBolnaCallButton);
         Button simQuestion = view.findViewById(R.id.simulateBolnaYesNoButton);
+        Button simOpenQuestion = view.findViewById(R.id.simulateLiveOpenQuestionButton);
         Button simInbound = view.findViewById(R.id.simulateInboundButton);
-        for (Button b : new Button[]{save, provision, check, bind, testCall, testSos, stop, simQuestion, simInbound}) styleSimButton(b, false);
+        for (Button b : new Button[]{save, provision, check, bind, copyCurl, testCall, testSos, stop, simQuestion, simOpenQuestion, simInbound}) {
+            styleSimButton(b, false);
+        }
 
         BolnaManager bolna = BolnaManager.getInstance();
         BolnaManager.OutcomeCallback report = outcome -> showBolnaStatus((outcome.getOk() ? "OK · " : "Problem · ") + outcome.getMessage());
@@ -343,6 +352,18 @@ public class dev_mode_display extends Fragment {
             saveBolnaSettings();
             showBolnaStatus(describeBolnaSetup());
         });
+        if (copyCurl != null) {
+            copyCurl.setOnClickListener(v -> {
+                saveBolnaSettings();
+                String curl = BolnaPayloads.generateCurlCommands(u.getEffectiveBolnaLiveBridgeUrl());
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                        requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Bolna Custom Functions cURL", curl));
+                }
+                showBolnaStatus("Copied Bolna Custom Function cURL commands to clipboard.\n" + curl);
+            });
+        }
         provision.setOnClickListener(v -> {
             saveBolnaSettings();
             showBolnaStatus("Provisioning agents on Bolna…");
@@ -385,6 +406,15 @@ public class dev_mode_display extends Fragment {
                     : "Should I bring water to your room right now?";
             bolna.triggerCaregiverYesNoQuestion(requireActivity(), question);
         });
+        if (simOpenQuestion != null) {
+            simOpenQuestion.setOnClickListener(v -> {
+                String question = "Hinglish".equals(u.getLanguage())
+                        ? "aapko khane me kya chahiye?"
+                        : "What do you want to eat for dinner?";
+                bolna.simulateLiveCallTurn(question, "open");
+                showBolnaStatus("Simulated live mid-call open question: \"" + question + "\"");
+            });
+        }
         simInbound.setOnClickListener(v -> {
             if (!u.isBolnaDemoMode()) {
                 showBolnaStatus("Turn on Demo simulation first; with it off, call your Bolna number from another phone.");
@@ -408,6 +438,10 @@ public class dev_mode_display extends Fragment {
         u.setBolnaEmergencyPhone(BolnaPayloads.normalizePhoneE164(bolnaEmergencyPhoneInput.getText().toString()));
         u.setBolnaFromPhone(BolnaPayloads.normalizePhoneE164(bolnaFromPhoneInput.getText().toString()));
         u.setBolnaAlertWebhookUrl(bolnaAlertUrlInput.getText().toString());
+        if (bolnaLiveBridgeUrlInput != null) {
+            u.setBolnaLiveBridgeUrl(BolnaPayloads.normalizeBridgeBaseUrl(bolnaLiveBridgeUrlInput.getText().toString()));
+            bolnaLiveBridgeUrlInput.setText(u.getEffectiveBolnaLiveBridgeUrl());
+        }
         u.setBolnaPhoneNumberId(bolnaPhoneNumberIdInput.getText().toString());
         u.setBolnaAgentId(bolnaAgentIdInput.getText().toString());
         u.setBolnaInboundAgentId(bolnaInboundAgentIdInput.getText().toString());
@@ -419,6 +453,7 @@ public class dev_mode_display extends Fragment {
         bolnaPhoneInput.setText(u.getEffectiveBolnaCaregiverPhone());
         bolnaEmergencyPhoneInput.setText(u.getEffectiveBolnaEmergencyPhone());
         bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
+        BolnaManager.getInstance().startLiveBridge(requireActivity());
     }
 
     private String describeBolnaSetup() {
@@ -430,10 +465,12 @@ public class dev_mode_display extends Fragment {
                 ? " · settings changed: tap Provision to apply" : "";
         String lang = BolnaCatalog.language(config.getCallLanguage()).getLabel();
         String voice = BolnaCatalog.voice(config.getVoiceId()).getDisplayName();
+        String bridge = config.getLiveBridgeUrl().isEmpty() ? " · live bridge: local :8765" : " · live bridge: " + config.getLiveBridgeUrl();
         return (config.getDemoMode() ? "SIMULATED · " : "")
                 + (missing == null ? "Ready to call " + config.getCaregiverPhone() : "Missing: " + missing)
                 + " · " + lang + " · " + voice
                 + (config.getEmergencyPhone().isEmpty() ? " · no emergency contact" : " · SOS transfer " + config.getEmergencyPhone())
+                + bridge
                 + stale;
     }
 

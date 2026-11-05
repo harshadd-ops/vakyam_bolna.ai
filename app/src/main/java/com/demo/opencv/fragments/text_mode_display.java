@@ -276,6 +276,11 @@ public class text_mode_display extends Fragment {
                 if (finishedScreenDisplayed && finishBox != null) {
                     setText(finishBox, keyboardData.sentence);
                 }
+                if (finishedScreenDisplayed && callBolnaBtn != null) {
+                    callBolnaBtn.setText(com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn()
+                            ? R.string.TextEntry_ReplyLiveCall
+                            : R.string.TextEntry_CallBolna);
+                }
                 if (finishedScreenDisplayed && finishToneChip != null) {
                     finishToneChip.setText(getString(keyboardData.toneChosenByUser
                             ? R.string.TextEntry_ToneChosen : R.string.TextEntry_ToneFromFace, toneText(keyboardData.toneName)));

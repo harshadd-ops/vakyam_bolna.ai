@@ -350,13 +350,15 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void updateLiveData(AppLiveData appLiveData) {
         DetectionOutput detection = appLiveData.DetectionOutput;
-        boolean faceVisible = detection != null && detection.faceDetected;
-        // detection.eyesOpen is too strict for this: it needs both eyes scored nearly shut in every single frame.
-        boolean eyesClosed = faceVisible && eyeClosure.update(detection.eyeAspectRatio, detection.eyeOpenProbability);
-        SensorHealthController sensors = sensorController;
-        if (sensors != null) sensors.onEyeSample(faceVisible, eyesClosed);
-        YesNoController ask = yesNo;
-        if (ask != null && detection != null) ask.onGesture(detection.gestureOutput);
+        if (detection != null) {
+            boolean faceVisible = detection.faceDetected;
+            // detection.eyesOpen is too strict for this: it needs both eyes scored nearly shut in every single frame.
+            boolean eyesClosed = faceVisible && eyeClosure.update(detection.eyeAspectRatio, detection.eyeOpenProbability);
+            SensorHealthController sensors = sensorController;
+            if (sensors != null) sensors.onEyeSample(faceVisible, eyesClosed);
+            YesNoController ask = yesNo;
+            if (ask != null) ask.onGesture(detection.gestureOutput);
+        }
         Runnable myRunnable = () -> viewModel.selectItem(appLiveData);
         mainHandler.post(myRunnable);
     }
@@ -456,6 +458,7 @@ public class MainActivity extends AppCompatActivity
         super.onResume();
         if (sensorController != null) sensorController.start();
         BolnaManager.getInstance().startInboundMonitor(this); // only when turned on in Settings
+        BolnaManager.getInstance().startLiveBridge(this);
         renderTypingTest(); // a test may have been armed or finished while the blink keyboard was open
     }
 
@@ -497,6 +500,7 @@ public class MainActivity extends AppCompatActivity
         if (sensorController != null) sensorController.release();
         TypingTest.removeListener(typingTestListener);
         BolnaManager.getInstance().removeListener(bolnaListener);
+        BolnaManager.getInstance().stopLiveBridge();
         mainHandler.removeCallbacks(typingTestClock);
         mainHandler.removeCallbacks(hideCallBar);
         if (presenter != null) {
@@ -655,6 +659,7 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     public void contextTyped(String context) {
+        presenter.clearText();
         presenter.onCallerMessage(context);
         onSentenceForPatient(context);
     }
@@ -663,24 +668,34 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onSentenceForPatient(String sentence) {
         if (sentence == null || sentence.trim().isEmpty()) return;
-        if (YesNoQuestion.isYesNo(sentence)) {
-            openYesNoIfInTextMode(sentence);
+        String q = sentence.trim();
+        if (YesNoQuestion.isYesNo(q)) {
+            openYesNoIfInTextMode(q);
             return;
         }
-        GemmaManager.getInstance().checkYesNoQuestion(sentence, isYesNo -> {
-            if (!isYesNo) return;
-            UserDataManager app = (UserDataManager) getApplication();
-            String activeContext = app.getTextEntryContext() != null ? app.getTextEntryContext().trim() : "";
-            if (sentence.trim().equals(activeContext)) {
-                openYesNoIfInTextMode(sentence);
-            }
-        });
+        if (yesNo != null && yesNo.isOpen()) {
+            yesNo.close();
+        }
+        if (!YesNoQuestion.hasOpenQuestionWordOrChoice(q)) {
+            GemmaManager.getInstance().checkYesNoQuestion(q, isYesNo -> {
+                if (!isYesNo) return;
+                UserDataManager app = (UserDataManager) getApplication();
+                String activeContext = app.getTextEntryContext() != null ? app.getTextEntryContext().trim() : "";
+                if (q.equals(activeContext)) {
+                    openYesNoIfInTextMode(q);
+                }
+            });
+        }
     }
 
     private void openYesNoIfInTextMode(String sentence) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || yesNo == null || !Objects.equals(presenter.getMode(), "Text")) return;
-            yesNo.open(sentence);
+            yesNo.open(sentence, answer -> {
+                if (BolnaManager.getInstance().hasPendingLiveTurn()) {
+                    BolnaManager.getInstance().completeLiveTurnYesNo(sentence, answer == Answer.YES);
+                }
+            });
         });
     }
 
@@ -713,6 +728,40 @@ public class MainActivity extends AppCompatActivity
                 : sos ? getString(R.string.Bolna_SosCall) : getString(R.string.Bolna_Call);
         String text = (update.getSimulated() ? getString(R.string.Bolna_Simulated) + " · " : "") + who + " · " + update.getMessage();
         showCallBar(text, sos || update.getPhase() == BolnaManager.Phase.FAILED, update.getPhase().getLive());
+
+        String liveQuestion = update.getLiveQuestionForPatient();
+        if (liveQuestion != null && !liveQuestion.trim().isEmpty()) {
+            String q = liveQuestion.trim();
+            presenter.clearText();
+            presenter.onCallerMessage(q);
+            if (YesNoQuestion.isLiveYesNo(q, update.getLiveQuestionType())) {
+                if (yesNo != null) {
+                    yesNo.open(q, answer ->
+                            BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
+                }
+            } else {
+                if (yesNo != null && yesNo.isOpen()) {
+                    yesNo.close();
+                }
+                if (!Objects.equals(presenter.getMode(), "Text")) {
+                    openTextEntry();
+                }
+                if (!YesNoQuestion.hasOpenQuestionWordOrChoice(q)) {
+                    GemmaManager.getInstance().checkYesNoQuestion(q, isYesNo -> {
+                        if (!isYesNo) return;
+                        runOnUiThread(() -> {
+                            if (isFinishing() || isDestroyed() || yesNo == null) return;
+                            if (BolnaManager.getInstance().hasPendingLiveTurn()) {
+                                yesNo.open(q, answer ->
+                                        BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
+                            }
+                        });
+                    });
+                }
+            }
+            return;
+        }
+
         if (!update.getFinished()) return;
 
         String reply = update.getReply();

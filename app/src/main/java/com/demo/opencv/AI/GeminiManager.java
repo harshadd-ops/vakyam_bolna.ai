@@ -24,4 +24,8 @@ public class GeminiManager {
     public void checkYesNoQuestion(String question, GemmaManager.YesNoCallback callback) {
         gemmaManager.checkYesNoQuestion(question, callback);
     }
+
+    public void setSentenceListener(GemmaManager.SentenceListener listener) {
+        gemmaManager.setSentenceListener(listener);
+    }
 }

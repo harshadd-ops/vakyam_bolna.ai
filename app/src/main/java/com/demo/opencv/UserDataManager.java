@@ -55,6 +55,7 @@ public class UserDataManager extends Application {
             {"BolnaCallLanguage", "hi"},
             {"BolnaVoiceId", "simran"},
             {"BolnaAlertWebhookUrl", ""},
+            {"BolnaLiveBridgeUrl", ""},
             {"BolnaPhoneNumberId", ""},
             {"BolnaReplyByCall", "true"},
             {"BolnaInboundMonitor", "false"},
@@ -116,6 +117,10 @@ public class UserDataManager extends Application {
         String savedPatientName = getString("BolnaPatientName");
         bolnaPatientName = (savedPatientName != null && !savedPatientName.trim().isEmpty()) ? savedPatientName : "Patient";
         for (String[] entry : BOLNA_DEFAULTS) bolnaSettings.put(entry[0], getString(entry[0]));
+        String buildBridgeUrl = BuildConfig.BOLNA_LIVE_BRIDGE_URL != null ? BuildConfig.BOLNA_LIVE_BRIDGE_URL.trim() : "";
+        if (!buildBridgeUrl.isEmpty() && !buildBridgeUrl.equals(bolnaSettings.get("BolnaLiveBridgeUrl"))) {
+            setBolnaLiveBridgeUrl(buildBridgeUrl);
+        }
 
         // get calibration files
         if (getCalibrationFiles(mContext, leftEyeFileNames) != null) {
@@ -423,6 +428,15 @@ public class UserDataManager extends Application {
 
     public String getBolnaAlertWebhookUrl() { return bolnaSetting("BolnaAlertWebhookUrl"); }
     public void setBolnaAlertWebhookUrl(String v) { setBolnaSetting("BolnaAlertWebhookUrl", v); }
+
+    public String getBolnaLiveBridgeUrl() { return bolnaSetting("BolnaLiveBridgeUrl"); }
+    public void setBolnaLiveBridgeUrl(String v) { setBolnaSetting("BolnaLiveBridgeUrl", v); }
+
+    /** The saved live bridge URL (Cloudflare tunnel / ngrok), or the debug-build default from local.properties / .env. */
+    public String getEffectiveBolnaLiveBridgeUrl() {
+        String saved = getBolnaLiveBridgeUrl().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_LIVE_BRIDGE_URL;
+    }
 
     public String getBolnaPhoneNumberId() { return bolnaSetting("BolnaPhoneNumberId"); }
     public void setBolnaPhoneNumberId(String v) { setBolnaSetting("BolnaPhoneNumberId", v); }

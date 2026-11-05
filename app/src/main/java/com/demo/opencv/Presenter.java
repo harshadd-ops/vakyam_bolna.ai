@@ -95,6 +95,10 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
 
         textEntryManager.initialize(mContext); // text prediction initialization with language setting
         textEntryManager.updateSettings(applicationContext); // update settings for text entry
+        textEntryManager.setDisplayUpdateListener(data -> {
+            appliveData.setKeyboardDisplays(data);
+            mainView.updateLiveData(appliveData);
+        });
         quickChatManager.initialize(mContext);
         quickChatManager.setLanguage(userDataManager.getLanguage());
         textEntryManager.setSosRequester(mainView::requestSosConfirmation);
@@ -334,7 +338,11 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         if (Objects.equals(key, "Context")) {
             Log.d("AudioManager", "Context received by presenter: " + value);
             userDataManager.setTextEntryContext(value);
+            textEntryManager.LLMEnabled = (userDataManager.getTextEntryMode() == 2);
+            clearText();
             textEntryManager.updateContext(value);
+            appliveData.setKeyboardDisplays(textEntryManager.getDisplays());
+            mainView.updateLiveData(appliveData);
             mainView.onSentenceForPatient(value);
         }
     }
@@ -374,8 +382,10 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public void onCallerMessage(String message) { // the reply joins the context, so its answer words are offered
         if (message == null || message.trim().isEmpty()) return;
         userDataManager.setTextEntryContext(message);
+        textEntryManager.LLMEnabled = (userDataManager.getTextEntryMode() == 2);
         textEntryManager.updateContext(message);
         appliveData.setKeyboardDisplays(textEntryManager.getDisplays());
+        mainView.updateLiveData(appliveData);
     }
 
     @Override

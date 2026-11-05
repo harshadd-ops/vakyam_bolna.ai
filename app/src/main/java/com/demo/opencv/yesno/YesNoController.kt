@@ -37,6 +37,7 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
     }
     private var openedAtMs = 0L
     private var answered = false
+    private var currentQuestion: String = ""
     private var onAnswer: AnswerListener? = null
 
     /** Told the patient's answer, after it is spoken: phone it back, or go ahead with an SOS. */
@@ -63,6 +64,7 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
             if (listener == null) return
             close()
         }
+        currentQuestion = question
         onAnswer = listener
         presenter.setGazeInputPaused(true) // the look that answers must not also type or pick a phrase
         answered = false
@@ -111,7 +113,11 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         val listener = onAnswer
         onAnswer = null
         try {
-            listener?.onAnswer(answer)
+            if (listener != null) {
+                listener.onAnswer(answer)
+            } else if (com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn()) {
+                com.demo.opencv.AI.BolnaManager.getInstance().completeLiveTurnYesNo(currentQuestion, answer == Answer.YES)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "answer listener failed", e)
         }

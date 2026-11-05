@@ -25,6 +25,8 @@ object BolnaPayloads {
 
     const val TRANSFER_TOOL = "transfer_call_family"
     const val ALERT_TOOL = "alert_emergency_contacts"
+    const val LIVE_CONTEXT_TOOL = "send_context_to_vakyam"
+    const val LIVE_WAIT_TOOL = "wait_for_vakyam_reply"
 
     enum class CallKind(val purpose: String) {
         MESSAGE("Deliver the patient's message and bring the listener's reply back to the patient's screen."),
@@ -40,11 +42,13 @@ object BolnaPayloads {
         val emergencyPhone: String? = null,
         val alertWebhookUrl: String? = null,
         val webhookUrl: String? = null,
+        val liveBridgeUrl: String? = null,
     ) {
         /** Compared with the fingerprint saved at provisioning time to tell whether the agent is out of date. */
         fun fingerprint(): String = listOf(
             patientName.trim(), BolnaCatalog.language(languageCode).code, BolnaCatalog.voice(voiceId).id,
             normalizePhoneE164(emergencyPhone), alertWebhookUrl?.trim().orEmpty(), webhookUrl?.trim().orEmpty(),
+            normalizeBridgeBaseUrl(liveBridgeUrl),
         ).joinToString("|")
     }
 
@@ -139,10 +143,31 @@ object BolnaPayloads {
      * set, a `custom_task` that POSTs the reason to it. Null when neither is configured.
      */
     @JvmStatic
-    fun emergencyTools(patientName: String, emergencyPhone: String?, alertWebhookUrl: String?): Map<String, Any?>? {
-        val transfer = normalizePhoneE164(emergencyPhone)
-        val alertUrl = alertWebhookUrl?.trim().orEmpty()
-        if (transfer.isEmpty() && alertUrl.isEmpty()) return null
+    fun emergencyTools(patientName: String, emergencyPhone: String?, alertWebhookUrl: String?): Map<String, Any?>? =
+        agentTools(
+            AgentSettings(
+                patientName = patientName,
+                emergencyPhone = emergencyPhone,
+                alertWebhookUrl = alertWebhookUrl,
+                liveBridgeUrl = null,
+            ),
+            includeAlert = !alertWebhookUrl.isNullOrBlank(),
+        )
+
+    /**
+     * Builds the `api_tools` map (`tools` + `tools_params`) for an agent, combining emergency SOS tools
+     * and the live Vakyam context bridge tools (`send_context_to_vakyam` and `wait_for_vakyam_reply`).
+     * Every `%(...)s` placeholder in `param` is backed by a matching `"required"` schema key so Bolna's
+     * Python `%` interpolation can never raise `KeyError`.
+     */
+    @JvmStatic
+    fun agentTools(settings: AgentSettings, includeAlert: Boolean): Map<String, Any?>? {
+        val patientName = settings.patientName.ifBlank { "Patient" }
+        val transfer = normalizePhoneE164(settings.emergencyPhone)
+        val alertUrl = if (includeAlert) settings.alertWebhookUrl?.trim().orEmpty() else ""
+        val bridgeUrl = normalizeBridgeBaseUrl(settings.liveBridgeUrl)
+        if (transfer.isEmpty() && alertUrl.isEmpty() && bridgeUrl.isEmpty()) return null
+
         val tools = ArrayList<Map<String, Any?>>()
         val params = linkedMapOf<String, Any?>()
         if (transfer.isNotEmpty()) {
@@ -185,6 +210,62 @@ object BolnaPayloads {
                 )),
             )
         }
+        if (bridgeUrl.isNotEmpty()) {
+            tools += linkedMapOf(
+                "name" to LIVE_CONTEXT_TOOL,
+                "description" to "Send the caller's spoken question or message to $patientName's Vakyam eye-gaze screen so $patientName can see matching answer words or a Yes/No prompt and compose their reply with their eyes while staying on this live phone call. Call this whenever the person on the call asks $patientName any question (open-ended or yes/no).",
+                "pre_call_message" to BolnaCatalog.liveHoldMessage(settings.languageCode, patientName),
+                "parameters" to mapOf(
+                    "type" to "object",
+                    "properties" to linkedMapOf(
+                        "question" to mapOf(
+                            "type" to "string",
+                            "description" to "The exact question spoken for $patientName in English or Roman Hinglish (never Devanagari), without double quotes.",
+                        ),
+                        "question_type" to mapOf(
+                            "type" to "string",
+                            "description" to "Pass 'open' if the question asks what, where, when, who, how, which or offers a choice; pass 'yes_no' ONLY if it can be answered strictly with Yes or No.",
+                        ),
+                    ),
+                    "required" to listOf("question", "question_type"),
+                ),
+                "key" to "custom_task",
+            )
+            params[LIVE_CONTEXT_TOOL] = linkedMapOf(
+                "method" to "POST",
+                "url" to "$bridgeUrl/bolna/live-turn",
+                "api_token" to null,
+                "param" to BolnaJson.write(linkedMapOf(
+                    "question" to "%(question)s",
+                    "question_type" to "%(question_type)s",
+                )),
+            )
+
+            tools += linkedMapOf(
+                "name" to LIVE_WAIT_TOOL,
+                "description" to "Continue waiting for $patientName to finish selecting words with their eyes on Vakyam. Call this immediately whenever $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status 'still_typing'.",
+                "pre_call_message" to BolnaCatalog.liveContinueHoldMessage(settings.languageCode, patientName),
+                "parameters" to mapOf(
+                    "type" to "object",
+                    "properties" to linkedMapOf(
+                        "wait" to mapOf(
+                            "type" to "string",
+                            "description" to "Always pass 'yes' to continue waiting for the patient's eye-typed reply.",
+                        ),
+                    ),
+                    "required" to listOf("wait"),
+                ),
+                "key" to "custom_task",
+            )
+            params[LIVE_WAIT_TOOL] = linkedMapOf(
+                "method" to "POST",
+                "url" to "$bridgeUrl/bolna/live-wait",
+                "api_token" to null,
+                "param" to BolnaJson.write(linkedMapOf(
+                    "wait" to "%(wait)s",
+                )),
+            )
+        }
         return linkedMapOf("tools" to tools, "tools_params" to params)
     }
 
@@ -193,10 +274,28 @@ object BolnaPayloads {
         val name = settings.patientName.ifBlank { "the patient" }
         val hasTransfer = normalizePhoneE164(settings.emergencyPhone).isNotEmpty()
         val hasAlert = !settings.alertWebhookUrl.isNullOrBlank()
+        val hasLiveBridge = normalizeBridgeBaseUrl(settings.liveBridgeUrl).isNotEmpty()
         val emergencyRule = buildString {
             append("If the urgency is CRITICAL or the call purpose says EMERGENCY, ask the listener to come or to call for medical help immediately.")
             if (hasTransfer) append(" If they cannot reach $name quickly, ask for family or a doctor, or are unsure what to do, use the $TRANSFER_TOOL tool to connect the family emergency contact.")
             if (hasAlert) append(" In every emergency, also use the $ALERT_TOOL tool once.")
+        }
+        if (hasLiveBridge) {
+            return """
+                You are Vakyam's voice on a live interactive phone call, speaking on behalf of $name. $name has a severe speech and motor impairment (for example ALS or locked-in syndrome) and cannot speak or use their hands, but understands everything. They composed the message below with their eyes on the Vakyam app, and you are their voice.
+                Call purpose: {call_purpose}
+                Message from $name: "{patient_sentence}" (keywords they picked: {raw_keywords}).
+                Urgency: {urgency_level}. Tone: {facial_tone}. {tone_instructions}
+                Things $name says often: {recent_phrases}.
+                Rules:
+                1. Your opening line has already delivered the message. Hold the rest of the call in {call_language}. If the listener speaks another language, reply in theirs. If they did not understand, restate the message simply in {call_language}.
+                2. Never guess what $name wants. Whenever the listener asks $name ANY question (whether open-ended like what to eat or where it hurts, or a yes/no question), DO NOT end the call. Immediately invoke the $LIVE_CONTEXT_TOOL tool with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions).
+                3. If $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status still_typing, DO NOT speak a normal text response first; immediately call $LIVE_WAIT_TOOL with wait set to yes so its pre_call_message reassures the listener while $name finishes selecting words with their eyes.
+                4. As soon as $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply clearly and warmly to the listener in {call_language}, then stay on the line for their next follow-up question.
+                5. Keep every reply to one or two short sentences. Be warm and respectful.
+                6. $emergencyRule
+                7. Only end the call when the listener has no more questions or says goodbye.
+            """.trimIndent()
         }
         return """
             You are Vakyam's voice on a phone call, speaking on behalf of $name. $name has a severe speech and motor impairment (for example ALS or locked-in syndrome) and cannot speak or use their hands, but understands everything. They composed the message below with their eyes on the Vakyam app, and you are their voice.
@@ -219,7 +318,21 @@ object BolnaPayloads {
     fun inboundSystemPrompt(settings: AgentSettings): String {
         val name = settings.patientName.ifBlank { "the patient" }
         val hasTransfer = normalizePhoneE164(settings.emergencyPhone).isNotEmpty()
+        val hasLiveBridge = normalizeBridgeBaseUrl(settings.liveBridgeUrl).isNotEmpty()
         val language = BolnaCatalog.language(settings.languageCode).promptName
+        if (hasLiveBridge) {
+            return """
+                You are Vakyam, answering live phone calls for $name. $name has a severe speech and motor impairment (for example ALS) and cannot speak or use their hands, but understands everything. $name sees your caller's questions live on the Vakyam screen and selects words or yes/no answers with their eyes while the caller stays on the line.
+                Speak $language unless the caller uses another language; then use theirs.
+                1. Ask the caller's name and how they are related to $name, if they have not said.
+                2. Whenever the caller asks $name ANY question (open-ended like what $name wants to eat or where it hurts, or a yes/no question) or wants a reply from $name, DO NOT hang up and DO NOT say you will call back later. Immediately call the $LIVE_CONTEXT_TOOL tool with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes/no questions).
+                3. If $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status still_typing, DO NOT output normal text first; immediately call $LIVE_WAIT_TOOL with wait set to yes so its pre_call_message keeps the caller warmly updated while $name finishes selecting words with their eyes.
+                4. When $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply aloud to the caller and stay on the call for their next follow-up question.
+                5. Never answer on $name's behalf and never guess what $name wants.
+                6. If the caller reports an emergency or says $name may be in danger, tell them to call emergency services (112) at once${if (hasTransfer) ", and offer to connect the family emergency contact with the $TRANSFER_TOOL tool" else ""}.
+                7. Keep replies short and polite, and stay on the line until the caller has finished talking with $name.
+            """.trimIndent()
+        }
         return """
             You are Vakyam, answering phone calls for $name. $name has a severe speech and motor impairment (for example ALS) and cannot speak or use their hands, but understands everything. $name reads messages on the Vakyam screen and answers yes or no by looking left or right.
             Speak $language unless the caller uses another language; then use theirs.
@@ -262,7 +375,7 @@ object BolnaPayloads {
         settings = settings,
         task = conversationTask(
             settings.languageCode, settings.voiceId, KEYWORDS,
-            emergencyTools(settings.patientName, settings.emergencyPhone, settings.alertWebhookUrl),
+            agentTools(settings, includeAlert = true),
             hangupAfterSilence = 10, callTerminate = 120,
         ),
         prompt = outboundSystemPrompt(settings),
@@ -276,7 +389,7 @@ object BolnaPayloads {
         settings = settings,
         task = conversationTask(
             settings.languageCode, settings.voiceId, KEYWORDS,
-            emergencyTools(settings.patientName, settings.emergencyPhone, null),
+            agentTools(settings, includeAlert = false),
             hangupAfterSilence = 12, callTerminate = 180,
         ),
         prompt = inboundSystemPrompt(settings),
@@ -385,6 +498,43 @@ object BolnaPayloads {
             digits.length == 11 && digits[0] == '0' && digits[1] in '6'..'9' -> "+91${digits.substring(1)}"
             else -> "+$digits"
         }
+    }
+
+    /** Strips trailing slashes and ensures a scheme (`http://` or `https://`) for the live bridge URL. */
+    @JvmStatic
+    fun normalizeBridgeBaseUrl(raw: String?): String {
+        var trimmed = raw?.trim()?.trimEnd('/').orEmpty()
+        if (trimmed.isEmpty()) return ""
+        for (suffix in listOf("/bolna/live-turn", "/bolna/live-wait", "/bolna/pending", "/bolna/reply")) {
+            if (trimmed.endsWith(suffix, ignoreCase = true)) {
+                trimmed = trimmed.dropLast(suffix.length).trimEnd('/')
+            }
+        }
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) {
+            trimmed
+        } else if (trimmed.startsWith("127.0.0.1") || trimmed.startsWith("localhost") || trimmed.startsWith("192.168.") || trimmed.startsWith("10.")) {
+            "http://$trimmed"
+        } else {
+            "https://$trimmed"
+        }
+    }
+
+    /** Ready-to-paste cURL commands for Bolna Dashboard -> Tools -> Custom Function -> Generate from cURL. */
+    @JvmStatic
+    fun generateCurlCommands(liveBridgeUrl: String?): String {
+        val base = normalizeBridgeBaseUrl(liveBridgeUrl).ifEmpty { "https://<YOUR_CLOUDFLARED_OR_NGROK_URL>" }
+        return """
+            # Tool 1: $LIVE_CONTEXT_TOOL
+            curl -X POST "$base/bolna/live-turn" \
+              -H "Content-Type: application/json" \
+              -d '{"question": "%(question)s", "question_type": "%(question_type)s"}'
+
+            # Tool 2: $LIVE_WAIT_TOOL
+            curl -X POST "$base/bolna/live-wait" \
+              -H "Content-Type: application/json" \
+              -d '{"wait": "%(wait)s"}'
+        """.trimIndent()
     }
 
     /** CRITICAL, ELEVATED or NORMAL, for English and Roman Hinglish. */

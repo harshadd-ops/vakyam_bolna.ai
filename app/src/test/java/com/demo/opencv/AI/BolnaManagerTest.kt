@@ -373,4 +373,178 @@ class BolnaManagerTest {
             BolnaExecution.extractCaregiverYesNoQuestion("Kya aapko garam paani chahiye?", transcriptWithUserQuestion)
         )
     }
+
+    @Test
+    fun liveBridgeReturnsStillTypingAfterHoldWindowAndAnsweredWhenPatientCompletes() {
+        val receivedQuestions = ArrayList<String>()
+        val bridge = BolnaLiveBridge { turn -> receivedQuestions += turn.question }
+
+        val firstHold = bridge.submitAndAwaitTurn("aapko khane me kya chahiye?", "open", holdTimeoutMs = 40L)
+        assertEquals("still_typing", firstHold["status"])
+        assertEquals(listOf("aapko khane me kya chahiye?"), receivedQuestions)
+        assertTrue(bridge.hasPendingTurn())
+
+        bridge.updateProgress("roti")
+        val secondHold = bridge.awaitExistingTurn(holdTimeoutMs = 30L)
+        assertEquals("still_typing", secondHold["status"])
+        assertEquals("roti", secondHold["partial_words"])
+
+        Thread {
+            Thread.sleep(25L)
+            bridge.completeTurn("Mujhe roti aur dal khani hai.")
+        }.start()
+
+        val thirdHold = bridge.awaitExistingTurn(holdTimeoutMs = 1_000L)
+        assertEquals("answered", thirdHold["status"])
+        assertEquals("Mujhe roti aur dal khani hai.", thirdHold["patient_reply"])
+        assertFalse(bridge.hasPendingTurn())
+    }
+
+    @Test
+    fun liveBridgeToleratesUnescapedQuotesInQuestionBody() {
+        val rawWithUnescapedQuotes = """{"question": "Doctor asked "kya dard hai" right now?", "question_type": "open"}"""
+        val (question, qType) = BolnaLiveBridge.parseLiveTurnBody(rawWithUnescapedQuotes)
+        assertTrue(question.contains("kya dard hai"))
+        assertEquals("open", qType)
+    }
+
+    @Test
+    fun triggerOutboundCallDuringActiveCallCompletesPendingLiveTurnInsteadOfReturningBusy() {
+        val singleton = BolnaManager.getInstance()
+        try {
+            singleton.simulateLiveCallTurn("aapko khane me kya chahiye?", "open")
+            assertTrue(singleton.hasPendingLiveTurn())
+
+            var callbackResult: BolnaManager.BolnaCallResult? = null
+            singleton.triggerOutboundCall(
+                null,
+                "Mujhe roti aur dal khani hai.",
+                "roti, dal",
+                "Hinglish",
+                { callbackResult = it }
+            )
+            assertNotNull(callbackResult)
+            assertTrue(callbackResult!!.success)
+            assertEquals("replied-live", callbackResult!!.status)
+            assertFalse(singleton.hasPendingLiveTurn())
+        } finally {
+            singleton.clearLiveTurn()
+        }
+    }
+
+    @Test
+    fun staleLiveTurnIsClearedOnCallDisconnectOrAfter60Seconds() = runBlocking {
+        var nowMs = 1_000L
+        val m = manager(clock = { nowMs })
+        m.simulateLiveCallTurn("What do you want to eat?", "open")
+        assertTrue(m.hasPendingLiveTurn())
+
+        nowMs += BolnaLiveBridge.STALE_TURN_TIMEOUT_MS + 1_000L
+        assertFalse("Stale turn older than 60s must auto-expire", m.hasPendingLiveTurn())
+
+        // Also verify call completion clears any active live turn
+        val t = ScriptedTransport { method, _, _ ->
+            if (method == "POST") BolnaTransport.Response(200, """{"execution_id":"e-live"}""")
+            else BolnaTransport.Response(200, """{"id":"e-live","status":"completed"}""")
+        }
+        val m2 = manager(t)
+        m2.simulateLiveCallTurn("Do you need water?", "yes_no")
+        assertTrue(m2.hasPendingLiveTurn())
+        val store = FakeStore(demoConfig.copy(apiKey = "bn", agentId = "agent", demoMode = false))
+        m2.runOutbound(store, store.config, BolnaManager.CallSpec("Hello"), "+919876543210")
+        assertFalse("Ending a call must clear any pending live turn", m2.hasPendingLiveTurn())
+    }
+
+    @Test
+    fun pollRelayPendingOnceAutomaticallyRepostsProgressAndReplyWhenPacketsWereDropped() {
+        val arrivedCount = java.util.concurrent.atomic.AtomicInteger(0)
+        val repostedProgress = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val repostedReplies = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val server = java.net.ServerSocket(0)
+        val serverThread = Thread {
+            try {
+                repeat(5) {
+                    val client = server.accept()
+                    client.use { sock ->
+                        sock.soTimeout = 2_000
+                        val reader = sock.getInputStream().bufferedReader(Charsets.UTF_8)
+                        val reqLine = reader.readLine() ?: return@use
+                        var contentLen = 0
+                        while (true) {
+                            val line = reader.readLine() ?: break
+                            if (line.isEmpty()) break
+                            if (line.startsWith("content-length:", ignoreCase = true)) {
+                                contentLen = line.substringAfter(':').trim().toIntOrNull() ?: 0
+                            }
+                        }
+                        val body = if (contentLen > 0) {
+                            val buf = CharArray(contentLen)
+                            var r = 0
+                            while (r < contentLen) {
+                                val n = reader.read(buf, r, contentLen - r)
+                                if (n <= 0) break
+                                r += n
+                            }
+                            String(buf, 0, r)
+                        } else ""
+
+                        val jsonResp = when {
+                            reqLine.startsWith("POST /bolna/progress") -> {
+                                repostedProgress += body
+                                """{"ok":true}"""
+                            }
+                            reqLine.startsWith("POST /bolna/reply") -> {
+                                repostedReplies += body
+                                """{"ok":true}"""
+                            }
+                            else -> {
+                                """{"status":"still_typing","turn_id":"turn-drop-1","question":"aapko khane me kya chahiye?","question_type":"open","partial_words":"","source":"python-relay"}"""
+                            }
+                        }
+                        val bytes = jsonResp.toByteArray(Charsets.UTF_8)
+                        val http = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n"
+                        sock.getOutputStream().write(http.toByteArray(Charsets.UTF_8))
+                        sock.getOutputStream().write(bytes)
+                        sock.getOutputStream().flush()
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }.apply { isDaemon = true; start() }
+
+        try {
+            val baseUrl = "http://127.0.0.1:${server.localPort}"
+            val bridge = BolnaLiveBridge { arrivedCount.incrementAndGet() }
+
+            // Poll #1 discovers the pending turn and notifies Vakyam listener once
+            assertTrue(bridge.pollRelayPendingOnce(baseUrl))
+            assertEquals(1, arrivedCount.get())
+            assertTrue(bridge.hasPendingTurn())
+
+            // Patient selects a word locally (simulating a dropped initial /bolna/progress POST)
+            bridge.updateProgress("roti")
+            assertEquals(0, repostedProgress.size)
+
+            // Poll #2 sees relay still has empty partial_words -> immediately re-POSTs /bolna/progress
+            assertTrue(bridge.pollRelayPendingOnce(baseUrl))
+            assertEquals(1, arrivedCount.get())
+            assertEquals("Expected automatic /bolna/progress retry on poll", 1, repostedProgress.size)
+            assertEquals("roti", BolnaJson.parseObject(repostedProgress.single())!!.str("partial_words"))
+
+            // Patient completes turn locally (without externalRelayUrl set, simulating a dropped first /bolna/reply POST)
+            assertTrue(bridge.completeTurn("Mujhe roti aur dal khani hai."))
+            assertEquals(0, repostedReplies.size)
+
+            // Poll #3 sees relay still in still_typing for turn-drop-1 -> immediately re-POSTs /bolna/reply
+            assertTrue(bridge.pollRelayPendingOnce(baseUrl))
+            assertEquals("Must not re-trigger onTurnArrived for already delivered turn", 1, arrivedCount.get())
+            assertEquals("Expected automatic /bolna/reply retry on poll", 1, repostedReplies.size)
+            val parsedReply = BolnaJson.parseObject(repostedReplies.single())!!
+            assertEquals("turn-drop-1", parsedReply.str("turn_id"))
+            assertEquals("Mujhe roti aur dal khani hai.", parsedReply.str("patient_reply"))
+        } finally {
+            runCatching { server.close() }
+            serverThread.join(1_000L)
+        }
+    }
 }

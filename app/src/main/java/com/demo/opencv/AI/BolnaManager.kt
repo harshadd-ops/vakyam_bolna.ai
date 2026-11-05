@@ -76,6 +76,12 @@ class BolnaManager internal constructor(
         val answerBackNumber: String? = null,
         val simulated: Boolean = false,
         val execution: BolnaExecution? = null,
+        /** A live question asked during an active Bolna call via Custom Function (`send_context_to_vakyam`). */
+        val liveQuestionForPatient: String? = null,
+        /** `"open"` or `"yes_no"` for [liveQuestionForPatient]. */
+        val liveQuestionType: String? = null,
+        /** Unique turn ID for [liveQuestionForPatient]. */
+        val liveTurnId: String? = null,
     ) {
         val finished: Boolean get() = !phase.live
     }
@@ -116,6 +122,7 @@ class BolnaManager internal constructor(
         val callLanguage: String = BolnaCatalog.DEFAULT_LANGUAGE,
         val voiceId: String = BolnaCatalog.DEFAULT_VOICE,
         val alertWebhookUrl: String = "",
+        val liveBridgeUrl: String = "",
         val phoneNumberId: String = "",
         val replyByCall: Boolean = true,
         val demoMode: Boolean = false,
@@ -125,6 +132,7 @@ class BolnaManager internal constructor(
             get() = BolnaPayloads.AgentSettings(
                 patientName = patientName, languageCode = callLanguage, voiceId = voiceId,
                 emergencyPhone = emergencyPhone.ifBlank { null }, alertWebhookUrl = alertWebhookUrl.ifBlank { null },
+                liveBridgeUrl = liveBridgeUrl.ifBlank { null },
             )
 
         /** What still has to be filled in before a call can be placed, or null when ready. */
@@ -153,6 +161,10 @@ class BolnaManager internal constructor(
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val simulatedTransport by lazy { SimulatedBolnaTransport(clock) }
 
+    internal val liveBridge = BolnaLiveBridge(clock = clock) { turn ->
+        onLiveTurnFromBridge(turn)
+    }
+
     @Volatile var activeCall: CallUpdate? = null
         private set
     @Volatile private var activeJob: Job? = null
@@ -169,6 +181,86 @@ class BolnaManager internal constructor(
     fun removeListener(listener: Listener) { listeners -= listener }
 
     fun isCallActive(): Boolean = activeCall != null
+
+    fun hasPendingLiveTurn(): Boolean = liveBridge.hasPendingTurn()
+
+    fun activeLiveTurn(): BolnaLiveBridge.LiveTurn? = liveBridge.activeTurn()
+
+    private fun onLiveTurnFromBridge(turn: BolnaLiveBridge.LiveTurn) {
+        val current = activeCall
+        val update = CallUpdate(
+            kind = current?.kind ?: BolnaPayloads.CallKind.MESSAGE,
+            inbound = current?.inbound ?: false,
+            phase = Phase.IN_PROGRESS,
+            executionId = current?.executionId,
+            otherParty = current?.otherParty,
+            message = "On call · Caller asks: ${turn.question}",
+            simulated = current?.simulated ?: false,
+            execution = current?.execution,
+            liveQuestionForPatient = turn.question,
+            liveQuestionType = turn.questionType,
+            liveTurnId = turn.turnId,
+        )
+        emit(update)
+    }
+
+    fun updateLiveTurnProgress(words: List<String>?) {
+        if (words.isNullOrEmpty()) return
+        liveBridge.updateProgress(words.joinToString(" ").trim())
+    }
+
+    @JvmOverloads
+    fun completeLiveTurn(sentence: String?, callback: CallCallback? = null): Boolean {
+        val clean = sentence?.trim().orEmpty()
+        if (clean.isEmpty() || clean == GENERATING) return false
+        val completed = liveBridge.completeTurn(clean)
+        if (completed) {
+            val current = activeCall
+            emit(
+                CallUpdate(
+                    kind = current?.kind ?: BolnaPayloads.CallKind.REPLY,
+                    inbound = current?.inbound ?: false,
+                    phase = Phase.IN_PROGRESS,
+                    executionId = current?.executionId,
+                    otherParty = current?.otherParty,
+                    message = "Replied on live call: $clean",
+                    reply = clean,
+                    simulated = current?.simulated ?: false,
+                    execution = current?.execution,
+                )
+            )
+            val result = BolnaCallResult(true, current?.executionId, "replied-live", "Replied on live call: $clean")
+            lastCallResult = result
+            if (callback != null) post { callback.onResult(result) }
+        }
+        return completed
+    }
+
+    @JvmOverloads
+    fun completeLiveTurnYesNo(question: String, yes: Boolean, callback: CallCallback? = null): Boolean {
+        val reply = if (yes) "Yes" else "No"
+        return completeLiveTurn(reply, callback)
+    }
+
+    /** Simulates a live mid-call question from the caller (for Settings test button or JVM tests). */
+    @JvmOverloads
+    fun simulateLiveCallTurn(question: String, questionType: String = "open"): String {
+        return liveBridge.submitTurnNonBlocking(question, questionType)
+    }
+
+    fun clearLiveTurn() {
+        liveBridge.clearStaleTurn()
+    }
+
+    fun startLiveBridge(context: Context?) {
+        val store = storeFor(context)
+        val url = store?.load()?.liveBridgeUrl.orEmpty()
+        liveBridge.start(url)
+    }
+
+    fun stopLiveBridge() {
+        liveBridge.stop()
+    }
 
     private fun transport(config: Config): BolnaTransport = if (config.demoMode) simulatedTransport else httpTransport
 
@@ -224,6 +316,7 @@ class BolnaManager internal constructor(
             val tools = buildList {
                 if (BolnaPayloads.normalizePhoneE164(config.emergencyPhone).isNotEmpty()) add("transfer to family")
                 if (config.alertWebhookUrl.isNotBlank()) add("SOS alert")
+                if (config.liveBridgeUrl.isNotBlank()) add("live Vakyam context bridge")
             }.ifEmpty { listOf("no SOS tools: add an emergency contact") }
             Outcome(
                 notes.isEmpty(),
@@ -455,9 +548,13 @@ class BolnaManager internal constructor(
             if (!r.ok) continue
             val e = BolnaExecution.parse(r.body)
             last = e
-            if (e.terminal) return e
+            if (e.terminal) {
+                liveBridge.clearStaleTurn()
+                return e
+            }
             val phase = phaseFor(e.status)
             if (phase == Phase.WRAPPING_UP) {
+                liveBridge.clearStaleTurn()
                 if (disconnectedAt == 0L) disconnectedAt = clock()
                 else if (clock() - disconnectedAt > MAX_WRAP_UP_MS) return e // extractions are late; use what we have
             }
@@ -473,6 +570,7 @@ class BolnaManager internal constructor(
         kind: BolnaPayloads.CallKind, inbound: Boolean, id: String, other: String?,
         e: BolnaExecution?, sim: Boolean, replyNumber: String?,
     ): BolnaCallResult {
+        liveBridge.clearStaleTurn()
         if (e == null || e.failed) {
             val why = when (e?.status) {
                 null -> "Lost track of the call"
@@ -518,6 +616,7 @@ class BolnaManager internal constructor(
 
     /** Stops the active call: Bolna can cancel one that is queued; one already ringing ends by itself. */
     suspend fun stopActiveCall(store: Store): Outcome {
+        liveBridge.clearStaleTurn()
         val call = activeCall ?: return Outcome(false, "No call in progress.")
         val id = call.executionId ?: return Outcome(false, "The call is still being placed.")
         val config = store.load()
@@ -624,6 +723,7 @@ class BolnaManager internal constructor(
             callLanguage = app.bolnaCallLanguage,
             voiceId = app.bolnaVoiceId,
             alertWebhookUrl = app.bolnaAlertWebhookUrl,
+            liveBridgeUrl = app.effectiveBolnaLiveBridgeUrl,
             phoneNumberId = app.bolnaPhoneNumberId,
             replyByCall = app.isBolnaReplyByCall,
             demoMode = app.isBolnaDemoMode,
@@ -654,6 +754,7 @@ class BolnaManager internal constructor(
                     languageCode = BolnaCatalog.DEFAULT_LANGUAGE,
                     voiceId = BolnaCatalog.DEFAULT_VOICE,
                     emergencyPhone = app.effectiveBolnaEmergencyPhone.ifBlank { null },
+                    liveBridgeUrl = app.effectiveBolnaLiveBridgeUrl.ifBlank { null },
                 ).fingerprint()
             } else ""
         }
@@ -711,6 +812,9 @@ class BolnaManager internal constructor(
             val result = BolnaCallResult(false, status = "skipped", message = "No finished sentence to send yet.")
             lastCallResult = result
             callback?.onResult(result)
+            return
+        }
+        if (hasPendingLiveTurn() && completeLiveTurn(clean, callback)) {
             return
         }
         val store = storeFor(context)

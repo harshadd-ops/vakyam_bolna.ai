@@ -44,6 +44,16 @@ class GemmaManager {
     @Volatile private var tierOutputTokens = MAX_OUTPUT_TOKENS
     @Volatile private var llmDeferred = false
 
+    fun interface SentenceListener {
+        fun onSentenceGenerated(sentence: String)
+    }
+
+    @Volatile private var sentenceListener: SentenceListener? = null
+
+    fun setSentenceListener(listener: SentenceListener?) {
+        sentenceListener = listener
+    }
+
     fun setPerformanceTier(tier: PerformanceTier) {
         tierOutputTokens = if (tier == PerformanceTier.FULL) MAX_OUTPUT_TOKENS else REDUCED_OUTPUT_TOKENS
         llmDeferred = tier == PerformanceTier.POWER_SAVER
@@ -217,10 +227,24 @@ class GemmaManager {
         }
     }
 
+    /**
+     * Cancels any in-flight context-word list conversation so sentence expansion (`generate`) never waits
+     * behind context-word generation on `engineMutex` (Safeguard 6).
+     */
+    fun cancelActiveContextWordGeneration() {
+        val conv = activeWordListConversation ?: return
+        activeWordListConversation = null
+        runCatching { conv.cancelProcess() }
+    }
+
     fun generate(keywords: String?, context: String?, language: String?) {
+        cancelActiveContextWordGeneration()
         val kw = keywords?.trim().orEmpty()
         val ctx = context?.trim().orEmpty()
         val lang = language?.trim() ?: "English"
+        if (mContext == null) {
+            return
+        }
         activeLanguage = lang
 
         if (kw.isEmpty()) {
@@ -365,7 +389,14 @@ class GemmaManager {
                     activeEngine != null -> engineMutex.withLock {
                         val (systemPrompt, examples) = wordListPromptAndExamples(lang)
                         val conversation = createConversation(activeEngine, systemPrompt, examples, WORD_LIST_OUTPUT_TOKENS)
-                        decode(conversation, buildWordListTurn(ctx), WORD_LIST_TIMEOUT_MS)
+                        activeWordListConversation = conversation
+                        try {
+                            decode(conversation, buildWordListTurn(ctx), WORD_LIST_TIMEOUT_MS)
+                        } finally {
+                            if (activeWordListConversation === conversation) {
+                                activeWordListConversation = null
+                            }
+                        }
                     }
                     else -> {
                         val geminiKey = resolveGeminiApiKey()
@@ -451,6 +482,9 @@ class GemmaManager {
     }
 
     private fun sendMessage(sentence: String) {
+        try {
+            sentenceListener?.onSentenceGenerated(sentence)
+        } catch (_: Throwable) {}
         val ctx = mContext ?: return
         Log.d(TAG, "Broadcasting sentence: $sentence")
         val intent = Intent("textGenerationEvent")
@@ -485,6 +519,8 @@ class GemmaManager {
         private val engineMutex = Mutex()
         @Volatile
         private var sharedEngine: Engine? = null
+        @Volatile
+        private var activeWordListConversation: Conversation? = null
         @Volatile
         private var isEngineInitializing = false
         @Volatile

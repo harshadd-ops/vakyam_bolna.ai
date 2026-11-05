@@ -341,6 +341,10 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         onBufferChanged()
     }
 
+    fun refreshContext() {
+        post { onBufferChanged() }
+    }
+
     private fun commit() {
         val words = buffer.split(' ').filter { it.isNotBlank() }.map(::normalizeWord)
         if (words.isEmpty()) {
@@ -351,6 +355,10 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         val text = words.joinToString(" ")
         speaker?.speak(text)
         lexicon.recordUtterance(words, text)
+        if (com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn()) {
+            val replySentence = com.demo.opencv.AI.GemmaManager.fallbackSentence(text)
+            com.demo.opencv.AI.BolnaManager.getInstance().completeLiveTurn(replySentence)
+        }
         TypingTest.onSpoken(text, TypingTest.MODE_BLINK)
         audio.playWordSaved()
         infoView.text = "Spoke and saved “$text”"
@@ -368,11 +376,20 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
 
     private fun onBufferChanged() {
         val prefix = buffer.substring(buffer.lastIndexOf(" ") + 1)
-        val earlierWords = buffer.trim().split(' ').dropLast(if (prefix.isEmpty()) 0 else 1)
+        val earlierWords = buffer.trim().split(' ').dropLast(if (prefix.isEmpty()) 0 else 1).filter { it.isNotBlank() }
         val previousWord = earlierWords.lastOrNull()
-        matrix = buildMatrix(predictor.predict(prefix, previousWord, typedWords = earlierWords.filter { it.isNotBlank() }))
+        if (com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn() && earlierWords.isNotEmpty()) {
+            com.demo.opencv.AI.BolnaManager.getInstance().updateLiveTurnProgress(earlierWords)
+        }
+        matrix = buildMatrix(predictor.predict(prefix, previousWord, typedWords = earlierWords))
         rebuildRowViews(0)
-        bufferView.text = if (buffer.isEmpty()) "Start spelling…▌" else buffer.toString().uppercase() + "▌"
+        val activeQuestion = com.demo.opencv.AI.BolnaManager.getInstance().activeLiveTurn()?.question
+            ?: (context.applicationContext as? com.demo.opencv.UserDataManager)?.textEntryContext?.takeIf { it.isNotBlank() }
+        bufferView.text = when {
+            buffer.isNotEmpty() -> buffer.toString().uppercase() + "▌"
+            !activeQuestion.isNullOrBlank() -> "Heard: $activeQuestion · Start spelling…▌"
+            else -> "Start spelling…▌"
+        }
         bufferView.setTextColor(if (buffer.isEmpty()) inkMuted else ink)
         render()
     }

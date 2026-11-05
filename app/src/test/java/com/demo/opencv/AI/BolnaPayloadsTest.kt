@@ -188,4 +188,69 @@ class BolnaPayloadsTest {
         assertNotNull(BolnaCatalog.language("xx")) // unknown codes fall back, never crash
         assertEquals("hi", BolnaCatalog.language("xx").code)
     }
+
+    @Test
+    fun liveBridgeToolsHaveStrictRequiredListsAndPreCallHoldMessages() {
+        val withBridge = settings.copy(liveBridgeUrl = "https://vakyam-demo.trycloudflare.com/")
+        val outbound = BolnaJson.parseObject(BolnaJson.write(BolnaPayloads.outboundAgent(withBridge)))!!
+        val inbound = BolnaJson.parseObject(BolnaJson.write(BolnaPayloads.inboundAgent(withBridge)))!!
+
+        for (agent in listOf(outbound, inbound)) {
+            val apiTools = task(agent).obj("tools_config")!!.obj("api_tools")!!
+            @Suppress("UNCHECKED_CAST")
+            val toolsList = apiTools["tools"] as List<Map<String, Any?>>
+            val names = toolsList.mapNotNull { it.str("name") }
+            assertTrue(BolnaPayloads.LIVE_CONTEXT_TOOL in names)
+            assertTrue(BolnaPayloads.LIVE_WAIT_TOOL in names)
+
+            val sendTool = toolsList.first { it.str("name") == BolnaPayloads.LIVE_CONTEXT_TOOL }
+            val sendRequired = sendTool.obj("parameters")!!.list("required")!!
+            assertEquals("Every %(...)s placeholder in param must be required to prevent KeyError",
+                listOf("question", "question_type"), sendRequired)
+            assertTrue(sendTool.str("pre_call_message")!!.contains("Rajesh"))
+
+            val waitTool = toolsList.first { it.str("name") == BolnaPayloads.LIVE_WAIT_TOOL }
+            val waitRequired = waitTool.obj("parameters")!!.list("required")!!
+            assertEquals(listOf("wait"), waitRequired)
+            assertTrue(waitTool.str("pre_call_message")!!.contains("Rajesh"))
+
+            val params = apiTools.obj("tools_params")!!
+            val sendParam = params.obj(BolnaPayloads.LIVE_CONTEXT_TOOL)!!
+            assertEquals("https://vakyam-demo.trycloudflare.com/bolna/live-turn", sendParam.str("url"))
+            assertEquals("POST", sendParam.str("method"))
+            assertTrue(sendParam.str("param")!!.contains("%(question)s"))
+            assertTrue(sendParam.str("param")!!.contains("%(question_type)s"))
+
+            val waitParam = params.obj(BolnaPayloads.LIVE_WAIT_TOOL)!!
+            assertEquals("https://vakyam-demo.trycloudflare.com/bolna/live-wait", waitParam.str("url"))
+            assertEquals("POST", waitParam.str("method"))
+            assertTrue(waitParam.str("param")!!.contains("%(wait)s"))
+        }
+
+        // Prompts with liveBridgeUrl must still use only known call variables and zero '{' in inbound prompt
+        val allowed = setOf("call_purpose", "patient_sentence", "raw_keywords", "urgency_level", "facial_tone",
+            "tone_instructions", "recent_phrases", "call_language")
+        val used = Regex("\\{([a-z_]+)\\}").findAll(BolnaPayloads.outboundSystemPrompt(withBridge)).map { it.groupValues[1] }.toSet()
+        assertEquals(allowed, used)
+        assertFalse(BolnaPayloads.inboundSystemPrompt(withBridge).contains("{"))
+        assertTrue(withBridge.fingerprint() != settings.fingerprint())
+    }
+
+    @Test
+    fun normalizeBridgeBaseUrlAndCurlGenerator() {
+        assertEquals(
+            "https://demo.ngrok-free.app",
+            BolnaPayloads.normalizeBridgeBaseUrl("https://demo.ngrok-free.app/bolna/live-turn/")
+        )
+        assertEquals(
+            "https://demo.ngrok-free.app",
+            BolnaPayloads.normalizeBridgeBaseUrl("https://demo.ngrok-free.app/bolna/live-wait")
+        )
+        val curl = BolnaPayloads.generateCurlCommands("https://demo.ngrok-free.app")
+        assertTrue(curl.contains("https://demo.ngrok-free.app/bolna/live-turn"))
+        assertTrue(curl.contains("https://demo.ngrok-free.app/bolna/live-wait"))
+        assertTrue(curl.contains("%(question)s"))
+        assertTrue(curl.contains("%(question_type)s"))
+        assertTrue(curl.contains("%(wait)s"))
+    }
 }

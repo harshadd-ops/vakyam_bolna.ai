@@ -95,4 +95,46 @@ object BolnaCatalog {
     @JvmStatic
     fun greeting(languageCode: String?, patientName: String): String =
         language(languageCode).greeting.replace("{name}", patientName)
+
+    /** Spoken via Bolna's `pre_call_message` as soon as `send_context_to_vakyam` is invoked on a live call. */
+    @JvmStatic
+    @JvmOverloads
+    fun liveHoldMessage(languageCode: String?, patientName: String = "Patient"): String {
+        val name = patientName.ifBlank { "Patient" }
+        return when (language(languageCode).code) {
+            "hi" -> "Ek second rukiye, main aapka sawaal $name ki screen par dikha rahi hoon, woh apni aankhon se jawab de rahe hain..."
+            "en" -> "One moment please, I am showing your question on $name's screen, they are answering with their eyes..."
+            "mr" -> "एक सेकंद थांबा, मी तुमचा प्रश्न $name यांच्या स्क्रीनवर दाखवत आहे, ते डोळ्यांनी उत्तर देत आहेत..."
+            "ta" -> "ஒரு வினாடி இருங்கள், உங்கள் கேள்வியை $name திரையில் காட்டுகிறேன், அவர் கண்களால் பதில் அளிக்கிறார்..."
+            "te" -> "ఒక క్షణం ఆగండి, మీ ప్రశ్నను $name స్క్రీన్‌పై చూపిస్తున్నాను, వారు కళ్లతో సమాధానం ఇస్తున్నారు..."
+            "bn" -> "এক সেকেন্ড অপেক্ষা করুন, আমি আপনার প্রশ্নটি $name-এর স্ক্রিনে দেখাচ্ছি, উনি চোখ দিয়ে উত্তর দিচ্ছেন..."
+            "gu" -> "એક સેકન્ડ રોકાઓ, હું તમારો પ્રશ્ન $name ની સ્ક્રીન પર બતાવી રહી છું, તેઓ આંખોથી જવાબ આપી રહ્યા છે..."
+            "kn" -> "ಒಂದು ಕ್ಷಣ ಇರಿ, ನಿಮ್ಮ ಪ್ರಶ್ನೆಯನ್ನು $name ಅವರ ಪರದೆಯ ಮೇಲೆ ತೋರಿಸುತ್ತಿದ್ದೇನೆ, ಅವರು ಕಣ್ಣುಗಳಿಂದ ಉತ್ತರಿಸುತ್ತಿದ್ದಾರೆ..."
+            "ml" -> "ഒരു നിമിഷം കാത്തിരിക്കൂ, നിങ്ങളുടെ ചോദ്യം $name ന്റെ സ്ക്രീനിൽ കാണിക്കുന്നുണ്ട്, അവർ കണ്ണുകൊണ്ട് മറുപടി നൽകുകയാണ്..."
+            "pa" -> "ਇੱਕ ਸਕਿੰਟ ਰੁਕੋ, ਮੈਂ ਤੁਹਾਡਾ ਸਵਾਲ $name ਦੀ ਸਕ੍ਰੀਨ ਤੇ ਦਿਖਾ ਰਹੀ ਹਾਂ, ਉਹ ਅੱਖਾਂ ਨਾਲ ਜਵਾਬ ਦੇ ਰਹੇ ਹਨ..."
+            "od" -> "ଗୋଟିଏ ସେକେଣ୍ଡ ରୁହନ୍ତୁ, ମୁଁ ଆପଣଙ୍କ ପ୍ରଶ୍ନ $name ଙ୍କ ସ୍କ୍ରିନରେ ଦେଖାଉଛି, ସେ ଆଖିରେ ଉତ୍ତର ଦେଉଛନ୍ତି..."
+            else -> "Ek second rukiye, main aapka sawaal $name ki screen par dikha rahi hoon, woh apni aankhon se jawab de rahe hain..."
+        }
+    }
+
+    /** Spoken via Bolna's `pre_call_message` when `wait_for_vakyam_reply` is chained after 9 seconds. */
+    @JvmStatic
+    @JvmOverloads
+    fun liveContinueHoldMessage(languageCode: String?, patientName: String = "Patient"): String {
+        val name = patientName.ifBlank { "Patient" }
+        return when (language(languageCode).code) {
+            "hi" -> "$name abhi apni aankhon se apna vakya poora kar rahe hain, bas ek pal aur rukiye..."
+            "en" -> "$name is still completing their sentence with their eyes, please hold on just a moment..."
+            "mr" -> "$name अजूनही डोळ्यांनी आपले वाक्य पूर्ण करत आहेत, कृपया थोडा वेळ थांबा..."
+            "ta" -> "$name இன்னும் கண்களால் தனது வாக்கியத்தை முடித்துக் கொண்டிருக்கிறார், சற்று பொறுத்திருங்கள்..."
+            "te" -> "$name ఇంకా కళ్లతో తమ వాక్యాన్ని పూర్తి చేస్తున్నారు, దయచేసి ఒక్క క్షణం వేచి ఉండండి..."
+            "bn" -> "$name এখনও চোখ দিয়ে নিজের বাক্য সম্পূর্ণ করছেন, অনুগ্রহ করে একটু অপেক্ষা করুন..."
+            "gu" -> "$name હજુ આંખોથી પોતાનું વાક્ય પૂરું કરી રહ્યા છે, કૃપા કરીને થોડી વાર રાહ જુઓ..."
+            "kn" -> "$name ಇನ್ನೂ ಕಣ್ಣುಗಳಿಂದ ತಮ್ಮ ವಾಕ್ಯವನ್ನು ಪൂർಣಗೊಳಿಸುತ್ತಿದ್ದಾರೆ, ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯ ಕಾಯಿರಿ..."
+            "ml" -> "$name ഇപ്പോഴും കണ്ണുകൊണ്ട് വാചകം പൂർത്തിയാക്കുകയാണ്, ദയവായി അല്പം കൂടി കാത്തിരിക്കൂ..."
+            "pa" -> "$name ਅਜੇ ਆਪਣੀਆਂ ਅੱਖਾਂ ਨਾਲ ਵਾਕ ਪੂਰਾ ਕਰ ਰਹੇ ਹਨ, ਕਿਰਪਾ ਕਰਕੇ ਇੱਕ ਪਲ ਹੋਰ ਰੁਕੋ..."
+            "od" -> "$name ଏବେ ମଧ୍ୟ ଆଖିରେ ନିଜ ବାକ୍ୟ ପୂରଣ କରୁଛନ୍ତି, ଦୟାକରି ଆଉ ଟିକିଏ ଅପେକ୍ଷା କରନ୍ତୁ..."
+            else -> "$name abhi apni aankhon se apna vakya poora kar rahe hain, bas ek pal aur rukiye..."
+        }
+    }
 }

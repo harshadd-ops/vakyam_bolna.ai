@@ -97,4 +97,8 @@
     <string name="Bolna_ReplyByCall">Mera haan / nahi jawab phone par bhejein</string>
     <string name="Bolna_InboundMonitor">Aane wali call dekhein</string>
     <string name="Bolna_DemoMode">Demo simulation (bina network)</string>
+    <string name="TextEntry_ReplyLiveCall">Live call par jawab</string>
+    <string name="Bolna_HintLiveBridgeUrl">Live bridge URL (https://… tunnel ya relay)</string>
+    <string name="Bolna_CopyCurl">cURL copy karein</string>
+    <string name="Bolna_SimOpenQuestion">Demo live sawaal</string>
 </resources>

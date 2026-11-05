@@ -31,3 +31,4 @@ replay_pid*.log
 __pycache__/
 *.pyc
 .iqoo_maximizer.pid
+tools/cloudflared.exe

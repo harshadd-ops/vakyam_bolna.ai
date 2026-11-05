@@ -13,6 +13,7 @@ import com.demo.opencv.AI.BolnaManager;
 import com.demo.opencv.AI.BolnaPayloads;
 import com.demo.opencv.AI.FacialTone;
 import com.demo.opencv.AI.FacialToneEstimator;
+import com.demo.opencv.AI.GemmaManager;
 import com.demo.opencv.AI.SosRequester;
 import com.demo.opencv.AI.GeminiManager;
 import com.demo.opencv.BuildConfig;
@@ -29,6 +30,10 @@ import java.util.List;
 import java.util.Objects;
 
 public class TextEntryManager {
+    public interface DisplayUpdateListener {
+        void onDisplayUpdated(KeyboardData data);
+    }
+
     public boolean LLMEnabled = true;
     List<String> wordPredictions = new ArrayList<>(); // the word predictions shown in word mode
     int wordsPerPage = 3;
@@ -52,6 +57,9 @@ public class TextEntryManager {
     String lastSpokenLanguage = HinglishDetector.ENGLISH; // what Language = English last spoke in: English or Hinglish
     String llmLanguage = HinglishDetector.ENGLISH; // what the last sentence was generated in
     static final String GENERATING = "Generating...";
+    private final Object sentenceLock = new Object();
+    long sentenceResolveTimeoutMs = 2500L;
+    private DisplayUpdateListener displayUpdateListener;
     FacialTone faceToneAtFinish = FacialTone.CALM; // what the face showed when the Finish screen opened
     FacialTone chosenTone = null; // set once the user changes the tone with Look Up
     SosRequester sosRequester; // asks the app to confirm an SOS (Look Left-Up on the Finish screen)
@@ -70,6 +78,25 @@ public class TextEntryManager {
 
     public TextEntryManager() {
         initUIStrings();
+        geminiManager.setSentenceListener(sentence -> {
+            synchronized (sentenceLock) {
+                current.Sentence = sentence;
+                sentenceLock.notifyAll();
+            }
+            updateDisplays();
+            notifyDisplayUpdate();
+        });
+    }
+
+    public void setDisplayUpdateListener(DisplayUpdateListener listener) {
+        this.displayUpdateListener = listener;
+    }
+
+    private void notifyDisplayUpdate() {
+        DisplayUpdateListener listener = this.displayUpdateListener;
+        if (listener != null) {
+            listener.onDisplayUpdated(keyboardData);
+        }
     }
 
     private void initUIStrings() {
@@ -233,6 +260,8 @@ public class TextEntryManager {
         if (!Objects.equals(current.BlurryInput, "")) { // blurry input not empty
             List<String> matched = blurryInput.getMatchingWords(current.BlurryInput, current.Words);
             wordPredictions = (matched != null) ? matched : new ArrayList<>();
+        } else if (current.Words.isEmpty() && blurryInput.getContextWords() != null && !blurryInput.getContextWords().isEmpty()) {
+            wordPredictions = new ArrayList<>(blurryInput.getContextWords());
         } else {
             wordPredictions.clear();
         }
@@ -294,50 +323,113 @@ public class TextEntryManager {
         contextWordPrediction(changed);
         refreshMatchingWords();
         updateDisplays();
+        notifyDisplayUpdate();
     }
 
     public KeyboardData getDisplays() {
         return this.keyboardData;
     }
 
+    private HinglishDetector activeHinglishDetector() {
+        if (mContext != null && hinglishDetector != null) {
+            return hinglishDetector;
+        }
+        HinglishDetector fromBlurry = blurryInput.getHinglishDetector();
+        return fromBlurry != null ? fromBlurry : hinglishDetector;
+    }
+
     private void sentencePrediction() { // predicting the sentences based on keywords
         if (!LLMEnabled || current.Words.isEmpty()) return; // LLM enabled, at least one word
         String finalString = current.getWords();
-        llmLanguage = hinglishDetector.resolve(language, current.Words, context, lastSpokenLanguage);
+        llmLanguage = activeHinglishDetector().resolve(language, current.Words, context, lastSpokenLanguage);
+        synchronized (sentenceLock) {
+            current.Sentence = GENERATING;
+        }
         geminiManager.generate(finalString, context, llmLanguage);
-        current.Sentence = GENERATING;
     }
 
     public void nextWordPrediction(int num) { // predicting the next word based on current keywords
-        if (!LLMEnabled) return;
         if (!current.Words.isEmpty() && Objects.equals(current.BlurryInput, "")) { // no blurry input, at least one word
-            StringBuilder sb = new StringBuilder();
-            List<String> fallbackWords = blurryInput.getExactMatchingWords("", current.Words);
-            for (int i = 0; i < num && i < fallbackWords.size(); i++) {
-                sb.append(fallbackWords.get(i)).append(i == Math.min(num, fallbackWords.size()) - 1 ? "" : ", ");
+            List<String> contextWords = blurryInput.getContextWords();
+            List<String> fallbackWords = new ArrayList<>();
+            if (contextWords != null && !contextWords.isEmpty()) {
+                for (String cw : contextWords) {
+                    if (cw == null) continue;
+                    boolean alreadyChosen = false;
+                    for (String selected : current.Words) {
+                        if (selected != null && selected.equalsIgnoreCase(cw)) {
+                            alreadyChosen = true;
+                            break;
+                        }
+                    }
+                    if (!alreadyChosen && !fallbackWords.contains(cw)) {
+                        fallbackWords.add(cw);
+                    }
+                }
             }
-            Intent intent = new Intent("textGenerationEvent");
-            intent.putExtra("message", "NWP-" + sb.toString());
-            if (mContext != null) LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+            for (String bw : blurryInput.getExactMatchingWords("", current.Words)) {
+                if (bw != null && !fallbackWords.contains(bw)) {
+                    fallbackWords.add(bw);
+                }
+            }
+            int contextCount = contextWords != null ? contextWords.size() : 0;
+            int limit = Math.max(num, contextCount + num);
+            wordPredictions.clear();
+            StringBuilder sb = new StringBuilder();
+            int count = Math.min(limit, fallbackWords.size());
+            for (int i = 0; i < count; i++) {
+                String w = fallbackWords.get(i);
+                wordPredictions.add(w);
+                sb.append(w).append(i == count - 1 ? "" : ", ");
+            }
+            if (LLMEnabled && mContext != null) {
+                Intent intent = new Intent("textGenerationEvent");
+                intent.putExtra("message", "NWP-" + sb.toString());
+                LocalBroadcastManager.getInstance(mContext).sendBroadcast(intent);
+            }
         }
     }
 
     // Built-in answer words apply at once and without the LLM; Gemma's are merged in when its reply arrives
     void contextWordPrediction(boolean contextChanged) {
         if (contextChanged) llmContextWords = new ArrayList<>();
-        String contextLanguage = hinglishDetector.resolve(language, current.Words, context, lastSpokenLanguage);
+        String contextLanguage = activeHinglishDetector().resolve(language, current.Words, context, lastSpokenLanguage);
         contextTopicWords = ContextVocabulary.wordsFor(context, HinglishDetector.HINGLISH.equals(contextLanguage));
         applyContextWords();
+        applyContextWordsToIdleKeyboard();
         if (context.isEmpty()) {
             llmWordsRequestedFor = "";
         } else if (LLMEnabled && !context.equals(llmWordsRequestedFor)) {
             llmWordsRequestedFor = context;
-            geminiManager.generateContextWords(context, contextLanguage);
+            // Safeguard 6: If ContextVocabulary already returned >= 6 domain words at 0ms, skip background
+            // Gemma context-word generation so engineMutex stays completely free for sentence expansion.
+            if (contextTopicWords.size() < 6) {
+                geminiManager.generateContextWords(context, contextLanguage);
+            }
         }
     }
 
     private void applyContextWords() {
         blurryInput.setContextWords(ContextVocabulary.merge(contextTopicWords, llmContextWords));
+    }
+
+    /**
+     * Safeguard 3: When the keyboard is idle (no words selected and no letters typed yet), immediately
+     * populate [wordPredictions] with the merged context words and switch to WordMode (mode = 0) when
+     * LLM mode is active so the patient can gaze-select an answer word in 1 step with 0 letters typed.
+     */
+    private void applyContextWordsToIdleKeyboard() {
+        if (!current.Words.isEmpty() || !Objects.equals(current.BlurryInput, "")) return;
+        List<String> merged = blurryInput.getContextWords();
+        if (merged != null && !merged.isEmpty()) {
+            wordPredictions = new ArrayList<>(merged);
+            currentPage = 1;
+            if (LLMEnabled) {
+                mode = 0;
+            }
+        } else {
+            wordPredictions.clear();
+        }
     }
 
     // Re-ranks letters already typed with the new context words, unless the patient is paging through them
@@ -347,50 +439,57 @@ public class TextEntryManager {
         wordPredictions = (matched != null) ? matched : new ArrayList<>();
     }
 
+    public void receiveBroadcastMessage(String output, String forContext) {
+        if (output == null) {
+            Log.d("TextGeneration", "Fail to get data in text entry manager");
+            return;
+        }
+        String[] splitArray = output.split("-", 2);
+        if (splitArray.length < 2) {
+            Log.w("TextGeneration", "Ignoring malformed broadcast: " + output);
+            return;
+        }
+        String tag = splitArray[0]; // identifier to check the usage of the generation
+        String content = splitArray[1];
+
+        Log.d("TextGeneration", "Data Received, " + tag + ": " + content);
+
+        if (Objects.equals(tag, "SP")) { // sentence prediction: SP
+            synchronized (sentenceLock) {
+                current.Sentence = content;
+                sentenceLock.notifyAll();
+            }
+        } else if (Objects.equals(tag, "NWP")) { // next word prediction: NWP
+            wordPredictions.clear();
+            String[] wordChoices = content.split(", "); // there should be n words, separated by comma
+            for (int i = 0; i < wordChoices.length; i++) {
+                if (!wordChoices[i].isEmpty()) {
+                    wordPredictions.add(wordChoices[i]);
+                }
+            }
+        } else if (Objects.equals(tag, "CWP")) { // context word prediction from Gemma
+            if (forContext == null || !forContext.equals(TextEntryManager.this.context)) {
+                Log.d("TextGeneration", "Ignoring context words for an older context: " + forContext);
+                return;
+            }
+            List<String> words = new ArrayList<>();
+            for (String word : content.split(", ")) {
+                if (!word.trim().isEmpty()) words.add(word.trim());
+            }
+            llmContextWords = words;
+            applyContextWords();
+            applyContextWordsToIdleKeyboard();
+            refreshMatchingWords();
+        }
+        updateDisplays();
+        notifyDisplayUpdate();
+    }
+
     private final BroadcastReceiver mMessageReceiver = new BroadcastReceiver() { // tag 1: SP = sentence prediction, NWP = next word prediction, CWP = context word prediction
         @Override
         public void onReceive(Context context, Intent intent) {
             if (intent == null) return;
-            String output = intent.getStringExtra("message");
-            if (output != null) {
-                String[] splitArray = output.split("-", 2);
-                if (splitArray.length < 2) {
-                    Log.w("TextGeneration", "Ignoring malformed broadcast: " + output);
-                    return;
-                }
-                String tag = splitArray[0]; // identifier to check the usage of the generation
-                String content = splitArray[1];
-
-                Log.d("TextGeneration", "Data Received, " + tag + ": " + content);
-
-                if (Objects.equals(tag, "SP")) { // sentence prediction: SP
-                    current.Sentence = content;
-
-                } else if (Objects.equals(tag, "NWP")) { // next word prediction: NWP
-                    wordPredictions.clear();
-                    String[] wordChoices = content.split(", "); // there should be n words, separated by comma
-                    for (int i = 0; i < wordChoices.length; i++) {
-                        wordPredictions.add(wordChoices[i]);
-                    }
-
-                } else if (Objects.equals(tag, "CWP")) { // context word prediction from Gemma
-                    String forContext = intent.getStringExtra("context");
-                    if (forContext == null || !forContext.equals(TextEntryManager.this.context)) {
-                        Log.d("TextGeneration", "Ignoring context words for an older context: " + forContext);
-                        return;
-                    }
-                    List<String> words = new ArrayList<>();
-                    for (String word : content.split(", ")) {
-                        if (!word.trim().isEmpty()) words.add(word.trim());
-                    }
-                    llmContextWords = words;
-                    applyContextWords();
-                    refreshMatchingWords();
-                }
-                updateDisplays();
-            } else {
-                Log.d("TextGeneration", "Fail to get data in text entry manager");
-            }
+            receiveBroadcastMessage(intent.getStringExtra("message"), intent.getStringExtra("context"));
         }
     };
 
@@ -400,6 +499,9 @@ public class TextEntryManager {
         if (wordIndex >= 0 && wordPredictions.size() > wordIndex) { // input is valid
             current.addWord(wordPredictions.get(wordIndex));
             current.clearBlurryInputs();
+            if (BolnaManager.getInstance().hasPendingLiveTurn()) {
+                BolnaManager.getInstance().updateLiveTurnProgress(current.Words);
+            }
         }
         currentPage = 1;
     }
@@ -430,22 +532,62 @@ public class TextEntryManager {
         }
     }
 
-    void utterText() {
-        String text;
-        if (LLMEnabled) {
-            text = current.Sentence;
-        } else {
-            text = current.getWords();
+    /**
+     * Safeguard 1: Never allow "Generating..." to be spoken or sent to Bolna. Waits up to [maxWaitMs]
+     * for an in-flight sentence generation, then falls back deterministically to [GemmaManager.fallbackSentence].
+     */
+    public String resolveFinalSentence(long maxWaitMs) {
+        if (!LLMEnabled) {
+            return current.getWords();
         }
+        synchronized (sentenceLock) {
+            long deadline = System.currentTimeMillis() + Math.max(0L, maxWaitMs);
+            while (GENERATING.equals(current.Sentence) && maxWaitMs > 0) {
+                long remaining = deadline - System.currentTimeMillis();
+                if (remaining <= 0) break;
+                try {
+                    sentenceLock.wait(Math.min(remaining, 100L));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            String resolved = current.Sentence;
+            if (resolved == null || resolved.trim().isEmpty() || GENERATING.equals(resolved.trim())) {
+                String fallbackLang = activeHinglishDetector().resolve(language, current.Words, context, lastSpokenLanguage);
+                resolved = GemmaManager.Companion.fallbackSentence(current.getWords(), fallbackLang);
+                current.Sentence = resolved;
+            }
+            return resolved;
+        }
+    }
+
+    void utterText() {
+        long waitMs = (mContext != null) ? sentenceResolveTimeoutMs : Math.min(sentenceResolveTimeoutMs, 200L);
+        String text = resolveFinalSentence(waitMs);
+        updateDisplays();
         speak(text);
         learnUtterance(text);
+        if (BolnaManager.getInstance().hasPendingLiveTurn() && BolnaManager.getInstance().completeLiveTurn(text)) {
+            keyboardData.finished = false;
+            updateDisplays();
+            notifyDisplayUpdate();
+        }
         TypingTest.onSpoken(text, LLMEnabled ? TypingTest.MODE_GAZE_LLM : TypingTest.MODE_GAZE_AMBIGUOUS);
     }
 
     void callViaBolna() {
-        String text = LLMEnabled ? current.Sentence : current.getWords();
+        long waitMs = (mContext != null) ? sentenceResolveTimeoutMs : Math.min(sentenceResolveTimeoutMs, 200L);
+        String text = resolveFinalSentence(waitMs);
+        updateDisplays();
         String rawKeywords = current.getWords();
         learnUtterance(text);
+        if (BolnaManager.getInstance().hasPendingLiveTurn() && BolnaManager.getInstance().completeLiveTurn(text)) {
+            keyboardData.finished = false;
+            updateDisplays();
+            notifyDisplayUpdate();
+            return;
+        }
         if (mContext != null) {
             BolnaManager.getInstance().triggerOutboundCall(mContext, text, rawKeywords, language, null, callTone());
         }
@@ -453,7 +595,7 @@ public class TextEntryManager {
 
     // The voice follows the sentence: Hinglish is spoken by the Hindi voice even with Language = English.
     private String speak(String text) {
-        String voice = hinglishDetector.resolveText(language, text, lastSpokenLanguage);
+        String voice = activeHinglishDetector().resolveText(language, text, lastSpokenLanguage);
         if (audioManager != null) {
             audioManager.speakText(text, voice); // on-device speech
         }
@@ -481,6 +623,7 @@ public class TextEntryManager {
         chosenTone = null;
         mode = 1;
         currentPage = 1;
+        applyContextWordsToIdleKeyboard();
         updateDisplays();
     }
 

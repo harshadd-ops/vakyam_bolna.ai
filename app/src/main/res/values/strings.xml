@@ -199,5 +199,9 @@
     <string name="Bolna_TestSos">Test SOS</string>
     <string name="Bolna_SimQuestion">Demo question</string>
     <string name="Bolna_SimInbound">Demo incoming</string>
+    <string name="TextEntry_ReplyLiveCall">Reply on live call</string>
+    <string name="Bolna_HintLiveBridgeUrl">Live bridge URL (https://… tunnel or relay)</string>
+    <string name="Bolna_CopyCurl">Copy cURL</string>
+    <string name="Bolna_SimOpenQuestion">Demo live open Q</string>
     <string name="Bolna_StatusReady">Bolna: ready</string>
 </resources>

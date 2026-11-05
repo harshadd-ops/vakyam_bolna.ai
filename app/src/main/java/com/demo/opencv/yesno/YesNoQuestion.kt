@@ -29,11 +29,34 @@ object YesNoQuestion {
     )
 
     @JvmStatic
+    fun hasOpenQuestionWordOrChoice(sentence: String?): Boolean {
+        val words = tokenize(sentence)
+        if (words.isEmpty()) return false
+        if (hasChoice(words, "or", setOf("not")) || hasChoice(words, "ya", setOf("nahi", "nahin"))) {
+            return true
+        }
+        if (words.any { it in questionWords }) return true
+        for (i in 0 until words.lastIndex) {
+            if (words[i] == "kya" && words[i + 1] in afterKyaMeaningWhat) {
+                return true
+            }
+        }
+        return false
+    }
+
+    @JvmStatic
+    fun isLiveYesNo(sentence: String?, questionType: String?): Boolean {
+        if (hasOpenQuestionWordOrChoice(sentence)) return false
+        val normalizedType = questionType?.trim()?.lowercase().orEmpty()
+        if (normalizedType == "yes_no" || normalizedType == "yesno" || normalizedType == "yes/no") {
+            return sentence?.trim()?.isNotEmpty() == true
+        }
+        return isYesNo(sentence)
+    }
+
+    @JvmStatic
     fun isYesNo(sentence: String?): Boolean {
-        val words = sentence.orEmpty().lowercase()
-            .replace('’', '\'')
-            .split(Regex("[^a-z']+"))
-            .filter { it.isNotEmpty() }
+        val words = tokenize(sentence)
         if (words.size < 2) return false
 
         val asksToChoose = hasChoice(words, "or", setOf("not")) || hasChoice(words, "ya", setOf("nahi", "nahin"))
@@ -49,6 +72,12 @@ object YesNoQuestion {
             else -> false
         }
     }
+
+    private fun tokenize(sentence: String?): List<String> =
+        sentence.orEmpty().lowercase()
+            .replace('’', '\'')
+            .split(Regex("[^a-z']+"))
+            .filter { it.isNotEmpty() }
 
     /** True for "tea or coffee"; false for "… or not", which still wants a yes or a no. */
     private fun hasChoice(words: List<String>, or: String, not: Set<String>): Boolean {

@@ -24,6 +24,7 @@ def bolnaDebugAgentId = resolveEnv('bolna.agentId', 'BOLNA_AGENT_ID')
 def bolnaDebugInboundAgentId = resolveEnv('bolna.inboundAgentId', 'BOLNA_INBOUND_AGENT_ID')
 def bolnaDebugCaregiverPhone = resolveEnv('bolna.caregiverPhone', 'BOLNA_CAREGIVER_PHONE')
 def bolnaDebugEmergencyPhone = resolveEnv('bolna.emergencyPhone', 'BOLNA_EMERGENCY_PHONE')
+def bolnaDebugLiveBridgeUrl = resolveEnv('bolna.liveBridgeUrl', 'BOLNA_LIVE_BRIDGE_URL')
 
 android {
     namespace 'com.demo.opencv'
@@ -52,6 +53,7 @@ android {
         buildConfigField "String", "BOLNA_INBOUND_AGENT_ID", "\"\""
         buildConfigField "String", "BOLNA_CAREGIVER_PHONE", "\"\""
         buildConfigField "String", "BOLNA_EMERGENCY_PHONE", "\"\""
+        buildConfigField "String", "BOLNA_LIVE_BRIDGE_URL", "\"\""
     }
 
     aaptOptions {
@@ -67,6 +69,7 @@ android {
             buildConfigField "String", "BOLNA_INBOUND_AGENT_ID", "\"${bolnaDebugInboundAgentId}\""
             buildConfigField "String", "BOLNA_CAREGIVER_PHONE", "\"${bolnaDebugCaregiverPhone}\""
             buildConfigField "String", "BOLNA_EMERGENCY_PHONE", "\"${bolnaDebugEmergencyPhone}\""
+            buildConfigField "String", "BOLNA_LIVE_BRIDGE_URL", "\"${bolnaDebugLiveBridgeUrl}\""
         }
         release {
             minifyEnabled false

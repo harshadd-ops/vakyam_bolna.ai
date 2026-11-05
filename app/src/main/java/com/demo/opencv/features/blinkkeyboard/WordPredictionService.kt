@@ -20,6 +20,7 @@ class WordPredictionService(
     private val hinglish: HinglishLexicon,
     private val lastSpokenLanguage: () -> String,
     private val languageSetting: () -> String? = { HinglishDetector.ENGLISH },
+    private val contextProvider: () -> String? = { null },
 ) {
 
     constructor(context: Context, lexicon: PersonalLexicon) : this(
@@ -28,6 +29,10 @@ class WordPredictionService(
         HinglishLexicon.get(context),
         { HinglishDetector.lastSpoken(context) },
         { (context.applicationContext as? UserDataManager)?.language },
+        {
+            com.demo.opencv.AI.BolnaManager.getInstance().activeLiveTurn()?.question
+                ?: (context.applicationContext as? UserDataManager)?.textEntryContext
+        },
     )
 
     private val dictionary: List<String> = englishWords.filter(::isPlainWord).distinct()
@@ -43,10 +48,18 @@ class WordPredictionService(
         limit: Int = 3,
         typedWords: List<String> = listOfNotNull(previousWord),
     ): List<String> {
+        val activeContext = contextProvider()?.trim().orEmpty()
+        val isHinglish = detector.resolve(languageSetting(), typedWords, activeContext.ifEmpty { null }, lastSpokenLanguage()) == HinglishDetector.HINGLISH
+        val contextWords = if (activeContext.isNotEmpty()) {
+            com.demo.opencv.textEntry.ContextVocabulary.wordsFor(activeContext, isHinglish)
+                .filter { w -> typedWords.none { it.equals(w, ignoreCase = true) } }
+        } else {
+            emptyList()
+        }
         val followers = previousWord?.let { lexicon.followers(it, Script.LATIN) }.orEmpty()
-        val personal = followers.asSequence() + lexicon.words(Script.LATIN).asSequence()
+        val personal = followers.asSequence() + contextWords.asSequence() + lexicon.words(Script.LATIN).asSequence()
         val results = LinkedHashMap<String, String>()
-        val candidates = if (prefix.isEmpty()) personal else personal + dictionaryMatches(prefix, typedWords).asSequence()
+        val candidates = if (prefix.isEmpty()) personal else personal + dictionaryMatches(prefix, typedWords, activeContext).asSequence()
         candidates
             .filter { it.startsWith(prefix, ignoreCase = true) }
             .forEach { results.putIfAbsent(it.lowercase(), it) }
@@ -55,10 +68,10 @@ class WordPredictionService(
 
     fun isDictionaryWord(word: String): Boolean = word.lowercase() in dictionarySet || hinglish.isHinglish(word)
 
-    private fun dictionaryMatches(prefix: String, typedWords: List<String>): List<String> {
+    private fun dictionaryMatches(prefix: String, typedWords: List<String>, activeContext: String = ""): List<String> {
         val english = dictionary.filter { it.startsWith(prefix, ignoreCase = true) }
         val roman = hinglishWords.filter { it.startsWith(prefix, ignoreCase = true) }
-        return if (detector.resolve(languageSetting(), typedWords, null, lastSpokenLanguage()) == HinglishDetector.HINGLISH) {
+        return if (detector.resolve(languageSetting(), typedWords, activeContext.ifEmpty { null }, lastSpokenLanguage()) == HinglishDetector.HINGLISH) {
             HinglishLexicon.interleave(roman, english)
         } else {
             HinglishLexicon.interleave(english, roman)
