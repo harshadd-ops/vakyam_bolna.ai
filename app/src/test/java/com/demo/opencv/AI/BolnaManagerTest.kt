@@ -123,6 +123,28 @@ class BolnaManagerTest {
     }
 
     @Test
+    fun provisioningSyncsGoogleGeminiProviderWhenGeminiKeyIsPresent() = runBlocking {
+        var agents = 0
+        val t = ScriptedTransport { method, path, _ ->
+            when {
+                method == "POST" && path == "/providers" -> BolnaTransport.Response(200, """{"provider_id":"prov-1"}""")
+                method == "POST" && path == "/v2/agent" -> BolnaTransport.Response(201, """{"agent_id":"agent-${++agents}","state":"created"}""")
+                path == "/dispositions/bulk" -> BolnaTransport.Response(201, """{"ids":["a"]}""")
+                else -> BolnaTransport.Response(404, "")
+            }
+        }
+        val m = manager(t)
+        val store = FakeStore(demoConfig.copy(apiKey = "bn-test", geminiApiKey = "AQ.test-gemini", demoMode = false))
+        val res = m.provisionAgents(store)
+        assertTrue(res.message, res.ok)
+        val providerReq = t.requests.firstOrNull { it.second == "/providers" }
+        assertNotNull("Expected POST /providers for GOOGLE Gemini key", providerReq)
+        val providerBody = BolnaJson.parseObject(providerReq!!.third)!!
+        assertEquals("GOOGLE", providerBody.str("provider_name"))
+        assertEquals("AQ.test-gemini", providerBody.str("provider_value"))
+    }
+
+    @Test
     fun provisioningRecreatesAnAgentDeletedFromTheDashboard() = runBlocking {
         val t = ScriptedTransport { method, path, _ ->
             when {
@@ -307,19 +329,48 @@ class BolnaManagerTest {
         assertFalse(udm.isBolnaDemoMode)
 
         udm.bolnaApiKey = "  bn-secret  "
+        udm.geminiApiKey = "  AQ.gemini-secret  "
+        udm.bolnaAgentId = "  agent-out-1  "
+        udm.bolnaInboundAgentId = "  agent-in-1  "
         udm.bolnaPatientName = "  Aarav  "
         udm.bolnaCallLanguage = " mr "
         udm.bolnaEmergencyPhone = "+919811111111"
         udm.isBolnaDemoMode = true
         assertEquals("bn-secret", udm.bolnaApiKey)
         assertEquals("bn-secret", udm.effectiveBolnaApiKey)
+        assertEquals("AQ.gemini-secret", udm.geminiApiKey)
+        assertEquals("AQ.gemini-secret", udm.effectiveGeminiApiKey)
+        assertEquals("agent-out-1", udm.effectiveBolnaAgentId)
+        assertEquals("agent-in-1", udm.effectiveBolnaInboundAgentId)
         assertEquals("Aarav", udm.bolnaPatientName)
         assertEquals("mr", udm.bolnaCallLanguage)
         assertTrue(udm.isBolnaDemoMode)
 
         val config = BolnaManager.AppStore(udm).load()
         assertEquals("mr", config.callLanguage)
+        assertEquals("AQ.gemini-secret", config.geminiApiKey)
+        assertEquals("agent-out-1", config.agentId)
+        assertEquals("agent-in-1", config.inboundAgentId)
         assertEquals("+919811111111", config.emergencyPhone)
         assertNotNull(config.agentSettings)
+    }
+
+    @Test
+    fun extractCaregiverYesNoQuestionIgnoresQuestionSpokenOnlyByAgent() {
+        val transcript = """
+            assistant: Namaste, main Vakyam bol rahi hoon, Patient ki taraf se.
+            user: आधे घंटे में, आधे घंटे में।
+            assistant: Kya aap aa rahe hain?
+        """.trimIndent()
+        assertNull(BolnaExecution.extractCaregiverYesNoQuestion("Kya aap aa rahe hain?", transcript))
+
+        val transcriptWithUserQuestion = """
+            assistant: Namaste, main Vakyam bol rahi hoon, Patient ki taraf se.
+            user: Haan, main aa raha hoon. Kya aapko garam paani chahiye?
+        """.trimIndent()
+        assertEquals(
+            "Kya aapko garam paani chahiye?",
+            BolnaExecution.extractCaregiverYesNoQuestion("Kya aapko garam paani chahiye?", transcriptWithUserQuestion)
+        )
     }
 }

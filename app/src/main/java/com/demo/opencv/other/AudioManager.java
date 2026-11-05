@@ -11,22 +11,38 @@ import android.speech.SpeechRecognizer;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.util.Base64;
 import android.util.Log;
 
+import com.demo.opencv.AI.BolnaCatalog;
+import com.demo.opencv.UserDataManager;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class AudioManager {
     MediaPlayer mediaPlayer = new MediaPlayer();
     private SpeechRecognizer speechRecognizer;
     private final OfflineSpeechRecognizer offlineSpeechRecognizer = new OfflineSpeechRecognizer(); // on-device fallback
+    private final ExecutorService sarvamTtsExecutor = Executors.newSingleThreadExecutor();
     private Context appContext;
     private boolean offlineListening = false;
     TextToSpeech textToSpeech;
@@ -37,7 +53,7 @@ public class AudioManager {
     private final List<String[]> pendingUtterances = new ArrayList<>(); // {text, language}; language null = default voice
     private static final Locale HINDI = new Locale("hi", "IN");
     private static final Locale INDIAN_ENGLISH = new Locale("en", "IN");
-    private Locale defaultLocale = Locale.US; // voice for speakText(text), set by setLanguage
+    private Locale defaultLocale = INDIAN_ENGLISH; // Indian English voice by default instead of US English
     // Hinglish utterance id -> its Roman text, re-spoken in Indian English if the Hindi voice fails
     // (an online-only Hindi voice reports itself available, then fails to synthesise without network)
     private final Map<String, String> romanFallback = new ConcurrentHashMap<>();
@@ -123,9 +139,11 @@ public class AudioManager {
     }
 
     public void setLanguage(String language) {
-        defaultLocale = "Hinglish".equals(language) ? HINDI : Locale.US;
+        defaultLocale = "Hinglish".equals(language) ? HINDI : INDIAN_ENGLISH;
         if (textToSpeech != null && isTtsReady) {
-            applyVoice(defaultLocale);
+            if (!applyVoice(defaultLocale)) {
+                applyVoice(Locale.US);
+            }
         }
     }
 
@@ -139,12 +157,25 @@ public class AudioManager {
     }
 
     /**
-     * Speaks in the voice for [language]: "Hinglish" text (Roman letters) is read by the Hindi voice so the
-     * Hindi words sound Hindi; "English" uses US English.
+     * Speaks in the voice for [language]: uses Sarvam AI bulbul:v3 when a Sarvam API key is configured,
+     * otherwise uses the on-device Indian voice ("hi-IN" for Hinglish, "en-IN" Indian English for English).
      */
     public void speakText(String text, String language) {
         if (text == null || text.trim().isEmpty()) return;
         Log.d("AudioManager", "Speaking (" + language + "): " + text);
+        String sarvamKey = resolveSarvamApiKey();
+        if (!sarvamKey.isEmpty()) {
+            sarvamTtsExecutor.execute(() -> {
+                if (!speakWithSarvamTts(text, language, sarvamKey)) {
+                    speakOnDevice(text, language);
+                }
+            });
+            return;
+        }
+        speakOnDevice(text, language);
+    }
+
+    private void speakOnDevice(String text, String language) {
         if (isTtsReady && textToSpeech != null) {
             speakNow(text, language, TextToSpeech.QUEUE_FLUSH);
         } else {
@@ -154,9 +185,79 @@ public class AudioManager {
         }
     }
 
+    private String resolveSarvamApiKey() {
+        if (appContext instanceof UserDataManager) {
+            return ((UserDataManager) appContext).getEffectiveSarvamApiKey();
+        }
+        return "";
+    }
+
+    private boolean speakWithSarvamTts(String text, String language, String sarvamKey) {
+        HttpURLConnection conn = null;
+        try {
+            String speaker = BolnaCatalog.DEFAULT_VOICE;
+            String targetLang = "Hinglish".equals(language) ? "hi-IN" : "en-IN";
+            if (appContext instanceof UserDataManager) {
+                UserDataManager udm = (UserDataManager) appContext;
+                speaker = BolnaCatalog.voice(udm.getBolnaVoiceId()).getId();
+                if (language == null) {
+                    String code = BolnaCatalog.language(udm.getBolnaCallLanguage()).getCode();
+                    targetLang = "od".equals(code) ? "od-IN" : code + "-IN";
+                }
+            }
+            JSONObject payload = new JSONObject();
+            payload.put("inputs", new JSONArray().put(text));
+            payload.put("target_language_code", targetLang);
+            payload.put("speaker", speaker);
+            payload.put("model", BolnaCatalog.SARVAM_TTS_MODEL);
+
+            URL url = new URL("https://api.sarvam.ai/text-to-speech");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("POST");
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(6000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            conn.setRequestProperty("api-subscription-key", sarvamKey);
+
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(payload.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) {
+                Log.w("AudioManager", "Sarvam TTS HTTP " + code + ", falling back to Indian device TTS");
+                return false;
+            }
+            StringBuilder sb = new StringBuilder();
+            try (InputStream is = conn.getInputStream()) {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = is.read(buf)) != -1) {
+                    sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                }
+            }
+            JSONObject resp = new JSONObject(sb.toString());
+            JSONArray audios = resp.optJSONArray("audios");
+            if (audios == null || audios.length() == 0) return false;
+            byte[] wavBytes = Base64.decode(audios.getString(0), Base64.DEFAULT);
+            File cacheDir = appContext != null ? appContext.getCacheDir() : null;
+            File wavFile = new File(cacheDir, "sarvam_tts.wav");
+            try (FileOutputStream fos = new FileOutputStream(wavFile)) {
+                fos.write(wavBytes);
+            }
+            playAudio(wavFile);
+            return true;
+        } catch (Exception e) {
+            Log.w("AudioManager", "Sarvam TTS failed, falling back to Indian device TTS: " + e.getMessage());
+            return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private void speakNow(String text, String language, int queueMode) {
         String id = "vakyam-" + utteranceIds.incrementAndGet();
-        Locale voice = language == null ? defaultLocale : "Hinglish".equals(language) ? HINDI : Locale.US;
+        Locale voice = language == null ? defaultLocale : "Hinglish".equals(language) ? HINDI : INDIAN_ENGLISH;
         if (HINDI.equals(voice)) {
             if (applyVoice(HINDI)) {
                 romanFallback.put(id, text);
@@ -164,7 +265,9 @@ public class AudioManager {
                 applyVoice(Locale.US);
             }
         } else {
-            applyVoice(voice);
+            if (!applyVoice(INDIAN_ENGLISH)) {
+                applyVoice(Locale.US);
+            }
         }
         textToSpeech.speak(text, queueMode, null, id);
     }
@@ -177,7 +280,7 @@ public class AudioManager {
             Log.w("AudioManager", "No TTS voice for " + locale + " (" + result + ")");
             return false;
         }
-        if (HINDI.equals(locale)) { // English keeps the engine's own voice choice
+        if (HINDI.equals(locale) || INDIAN_ENGLISH.equals(locale)) {
             Voice offline = installedVoice(locale);
             if (offline != null && !offline.equals(textToSpeech.getVoice())) textToSpeech.setVoice(offline);
         }

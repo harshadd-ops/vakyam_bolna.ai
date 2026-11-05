@@ -20,4 +20,8 @@ public class GeminiManager {
     public void generateContextWords(String context, String language) {
         gemmaManager.generateContextWords(context, language);
     }
+
+    public void checkYesNoQuestion(String question, GemmaManager.YesNoCallback callback) {
+        gemmaManager.checkYesNoQuestion(question, callback);
+    }
 }

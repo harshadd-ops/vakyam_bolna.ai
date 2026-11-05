@@ -212,4 +212,42 @@ class GemmaManagerTest {
             else assertEquals("Mujhe roti aur dal khani hai.", answer)
         }
     }
+
+    @Test
+    fun testGeminiPayloadAndResponseExtraction() {
+        val (system, examples) = GemmaManager.promptAndExamples("Hinglish")
+        val payload = GemmaManager.buildGeminiRequestPayload(
+            systemPrompt = system,
+            examples = examples,
+            userTurn = GemmaManager.buildUserTurn("paani, thanda", "aapko kya chahiye"),
+            maxOutputTokens = 64
+        )
+        val json = BolnaJson.parseObject(BolnaJson.write(payload))!!
+        val sysParts = json.obj("system_instruction")!!.list("parts")!!
+        assertEquals(1, sysParts.size)
+        val contents = json.list("contents")!!
+        assertEquals(examples.size * 2 + 1, contents.size)
+        val genConfig = json.obj("generationConfig")!!
+        assertEquals(64L, genConfig["maxOutputTokens"])
+        assertEquals("MINIMAL", genConfig.obj("thinkingConfig")!!.str("thinkingLevel"))
+        assertEquals(0, GemmaManager.thinkingConfigFor("gemini-2.5-flash")["thinkingBudget"])
+        assertEquals("LOW", GemmaManager.thinkingConfigFor("gemini-3.8-flash")["thinkingLevel"])
+
+        val sampleResponse = """{"candidates":[{"content":{"parts":[{"thought":true,"text":"thinking..."},{"text":"Sentence: \"Mujhe thanda paani chahiye.\""}],"role":"model"},"finishReason":"STOP"}]}"""
+        val extracted = GemmaManager.extractGeminiResponseText(sampleResponse)
+        assertEquals("Mujhe thanda paani chahiye.", GemmaManager.cleanSentence(extracted))
+        assertEquals("", GemmaManager.extractGeminiResponseText("{}"))
+        assertEquals("", GemmaManager.extractGeminiResponseText("not-json"))
+    }
+
+    @Test
+    fun testLocalLlmIsDisabledAndGeminiYesNoClassificationParses() {
+        assertFalse("Local LLM must stay off to prevent phone heating", GemmaManager.LOCAL_LLM_ENABLED)
+        assertTrue(GemmaManager.parseYesNoClassification("YES_NO"))
+        assertTrue(GemmaManager.parseYesNoClassification("  yes_no \n"))
+        assertTrue(GemmaManager.parseYesNoClassification("YES"))
+        assertFalse(GemmaManager.parseYesNoClassification("OPEN"))
+        assertFalse(GemmaManager.parseYesNoClassification("open"))
+        assertFalse(GemmaManager.parseYesNoClassification(""))
+    }
 }

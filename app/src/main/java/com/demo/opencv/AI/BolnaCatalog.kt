@@ -64,7 +64,11 @@ object BolnaCatalog {
     const val DEFAULT_LANGUAGE = "hi"
     const val DEFAULT_VOICE = "simran"
     const val SARVAM_TTS_MODEL = "bulbul:v3"
+    const val SARVAM_TTS_FLASH_MODEL = "bulbul:v4-flash"
     const val SARVAM_STT_MODEL = "saaras:v4"
+    const val GEMINI_LLM_PROVIDER = "google"
+    const val GEMINI_LLM_MODEL = "gemini-2.5-flash"
+    const val GEMINI_FAST_MODEL = "gemini-3.5-flash-lite"
 
     @JvmStatic
     fun language(code: String?): CallLanguage =

@@ -80,8 +80,8 @@ object BolnaPayloads {
         val voice = BolnaCatalog.voice(voiceId)
         val lang = BolnaCatalog.language(languageCode).code
         val toolsConfig = linkedMapOf<String, Any?>(
-            "input" to mapOf("format" to "wav", "provider" to "plivo"),
-            "output" to mapOf("format" to "wav", "provider" to "plivo"),
+            "input" to mapOf("format" to "wav", "provider" to "vobiz"),
+            "output" to mapOf("format" to "wav", "provider" to "vobiz"),
             "transcriber" to linkedMapOf(
                 "provider" to "sarvam",
                 "model" to BolnaCatalog.SARVAM_STT_MODEL,
@@ -94,9 +94,9 @@ object BolnaPayloads {
                 "agent_type" to "simple_llm_agent",
                 "agent_flow_type" to "streaming",
                 "llm_config" to linkedMapOf(
-                    "provider" to "openai",
-                    "family" to "openai",
-                    "model" to "gpt-4o-mini",
+                    "provider" to BolnaCatalog.GEMINI_LLM_PROVIDER,
+                    "family" to BolnaCatalog.GEMINI_LLM_PROVIDER,
+                    "model" to BolnaCatalog.GEMINI_LLM_MODEL,
                     "temperature" to 0.2,
                     "max_tokens" to 180,
                 ),

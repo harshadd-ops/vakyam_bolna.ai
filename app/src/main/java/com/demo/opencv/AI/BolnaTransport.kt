@@ -81,6 +81,10 @@ class SimulatedBolnaTransport(private val clock: () -> Long = System::currentTim
     override fun request(method: String, path: String, apiKey: String, body: String?): BolnaTransport.Response {
         val route = path.substringBefore('?')
         return when {
+            method == "POST" && route == "/providers" ->
+                BolnaTransport.Response(200, """{"message":"successful","status":"added"}""")
+            method == "GET" && route == "/providers" ->
+                BolnaTransport.Response(200, """{"providers":[],"providers_data":null}""")
             method == "POST" && route == "/v2/agent" ->
                 BolnaTransport.Response(201, """{"agent_id":"sim-agent-${++counter}","state":"created"}""")
             method == "PUT" && route.startsWith("/v2/agent/") ->

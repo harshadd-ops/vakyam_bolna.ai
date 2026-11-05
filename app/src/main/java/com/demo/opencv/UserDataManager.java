@@ -47,6 +47,8 @@ public class UserDataManager extends Application {
     // The rest of the Bolna settings, by data store key; read once in getSettings(), kept in memory after.
     private final Map<String, String> bolnaSettings = new HashMap<>();
     static final String[][] BOLNA_DEFAULTS = {
+            {"GeminiApiKey", ""},
+            {"SarvamApiKey", ""},
             {"BolnaInboundAgentId", ""},
             {"BolnaEmergencyPhone", ""},
             {"BolnaFromPhone", ""},
@@ -354,18 +356,60 @@ public class UserDataManager extends Application {
         setString(key, cleaned);
     }
 
-    /** The saved key, or the debug-build default from local.properties (bolna.apiKey, never committed). */
+    /** The saved key, or the debug-build default from local.properties / .env (never committed). */
     public String getEffectiveBolnaApiKey() {
         String saved = getBolnaApiKey().trim();
         return !saved.isEmpty() ? saved : BuildConfig.BOLNA_API_KEY;
     }
 
+    public String getGeminiApiKey() { return bolnaSetting("GeminiApiKey"); }
+    public void setGeminiApiKey(String v) { setBolnaSetting("GeminiApiKey", v); }
+
+    /** The saved Gemini key, or the debug-build default from local.properties / .env (never committed). */
+    public String getEffectiveGeminiApiKey() {
+        String saved = getGeminiApiKey().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.GEMINI_API_KEY;
+    }
+
+    public String getSarvamApiKey() { return bolnaSetting("SarvamApiKey"); }
+    public void setSarvamApiKey(String v) { setBolnaSetting("SarvamApiKey", v); }
+
+    /** The saved Sarvam key, or the debug-build default from local.properties / .env (never committed). */
+    public String getEffectiveSarvamApiKey() {
+        String saved = getSarvamApiKey().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.SARVAM_API_KEY;
+    }
+
+    /** The saved outbound agent ID, or the pre-provisioned debug-build default from local.properties / .env. */
+    public String getEffectiveBolnaAgentId() {
+        String saved = getBolnaAgentId().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_AGENT_ID;
+    }
+
     public String getBolnaInboundAgentId() { return bolnaSetting("BolnaInboundAgentId"); }
     public void setBolnaInboundAgentId(String v) { setBolnaSetting("BolnaInboundAgentId", v); }
+
+    /** The saved inbound agent ID, or the pre-provisioned debug-build default from local.properties / .env. */
+    public String getEffectiveBolnaInboundAgentId() {
+        String saved = getBolnaInboundAgentId().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_INBOUND_AGENT_ID;
+    }
+
+    /** The saved caregiver phone, or the verified debug-build default from local.properties / .env. */
+    public String getEffectiveBolnaCaregiverPhone() {
+        String saved = getBolnaCaregiverPhone().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_CAREGIVER_PHONE;
+    }
 
     /** Family member or doctor: the SOS transfer target, and dialled directly if the caregiver misses an SOS. */
     public String getBolnaEmergencyPhone() { return bolnaSetting("BolnaEmergencyPhone"); }
     public void setBolnaEmergencyPhone(String v) { setBolnaSetting("BolnaEmergencyPhone", v); }
+
+    /** The saved emergency phone, or the verified debug-build default from local.properties / .env. */
+    public String getEffectiveBolnaEmergencyPhone() {
+        String saved = getBolnaEmergencyPhone().trim();
+        return !saved.isEmpty() ? saved : BuildConfig.BOLNA_EMERGENCY_PHONE;
+    }
 
     public String getBolnaFromPhone() { return bolnaSetting("BolnaFromPhone"); }
     public void setBolnaFromPhone(String v) { setBolnaSetting("BolnaFromPhone", v); }

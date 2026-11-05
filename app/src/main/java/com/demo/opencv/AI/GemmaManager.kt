@@ -9,6 +9,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.demo.opencv.BuildConfig
+import com.demo.opencv.UserDataManager
 import com.demo.opencv.sensors.PerformanceTier
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
@@ -28,6 +29,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * On-device Gemma 4 E2B LLM manager for Vakyam AAC sentence expansion.
@@ -54,8 +57,12 @@ class GemmaManager {
     fun init(context: Context) {
         mContext = context.applicationContext
         registerDebugReceiver(context.applicationContext)
-        scope.launch {
-            initializeEngine()
+        if (LOCAL_LLM_ENABLED) {
+            scope.launch {
+                initializeEngine()
+            }
+        } else {
+            Log.i(TAG, "Local on-device LLM disabled (LOCAL_LLM_ENABLED=false); using cloud Gemini API ($GEMINI_MODEL)")
         }
     }
 
@@ -157,6 +164,7 @@ class GemmaManager {
     }
 
     private suspend fun initializeEngine() {
+        if (!LOCAL_LLM_ENABLED) return
         val ctx = mContext ?: return
         engineMutex.withLock {
             if (sharedEngine != null) return
@@ -233,16 +241,22 @@ class GemmaManager {
                     initializeEngine()
                 }
 
-                val activeEngine = sharedEngine
-                if (activeEngine == null) {
-                    Log.w(TAG, "Gemma engine unavailable, using fallback sentence")
-                    val fallback = fallbackSentence(kw, lang)
-                    sendMessage(fallback)
-                    return@launch
-                }
-
                 val startMs = System.currentTimeMillis()
-                val generated = expandWithGemma(activeEngine, kw, ctx, lang)
+                val activeEngine = sharedEngine
+                val generated = when {
+                    activeEngine != null -> expandWithGemma(activeEngine, kw, ctx, lang)
+                    else -> {
+                        val geminiKey = resolveGeminiApiKey()
+                        if (geminiKey.isNotEmpty()) {
+                            expandWithGemini(geminiKey, kw, ctx, lang)
+                        } else {
+                            Log.w(TAG, "Gemma engine unavailable, using fallback sentence")
+                            val fallback = fallbackSentence(kw, lang)
+                            sendMessage(fallback)
+                            return@launch
+                        }
+                    }
+                }
                 Log.i(TIMING_TAG, "lang=$lang ms=${System.currentTimeMillis() - startMs} keywords=\"$kw\" -> \"$generated\"")
                 val finalSentence = when {
                     generated.isBlank() -> fallbackSentence(kw, lang)
@@ -264,6 +278,30 @@ class GemmaManager {
                 sendMessage(fallbackSentence(kw, lang))
             }
         }
+    }
+
+    internal fun resolveGeminiApiKey(): String {
+        val fromUser = runCatching {
+            (mContext?.applicationContext as? UserDataManager)?.effectiveGeminiApiKey.orEmpty().trim()
+        }.getOrDefault("")
+        if (fromUser.isNotEmpty()) return fromUser
+        return BuildConfig.GEMINI_API_KEY.trim()
+    }
+
+    private fun expandWithGemini(
+        apiKey: String,
+        keywords: String,
+        context: String,
+        language: String
+    ): String {
+        val (systemPrompt, examples) = getPromptAndExamples(language)
+        val payload = buildGeminiRequestPayload(
+            systemPrompt = systemPrompt,
+            examples = examples,
+            userTurn = buildUserTurn(keywords, context),
+            maxOutputTokens = outputTokenBudget(language)
+        )
+        return cleanSentence(requestGeminiGenerateContent(apiKey, payload))
     }
 
     private suspend fun expandWithGemma(
@@ -321,16 +359,29 @@ class GemmaManager {
         scope.launch {
             try {
                 if (sharedEngine == null) initializeEngine()
-                val activeEngine = sharedEngine
-                if (activeEngine == null) {
-                    Log.w(TAG, "Gemma engine unavailable, keeping built-in context words")
-                    return@launch
-                }
                 val startMs = System.currentTimeMillis()
-                val raw = engineMutex.withLock {
-                    val (systemPrompt, examples) = wordListPromptAndExamples(lang)
-                    val conversation = createConversation(activeEngine, systemPrompt, examples, WORD_LIST_OUTPUT_TOKENS)
-                    decode(conversation, buildWordListTurn(ctx), WORD_LIST_TIMEOUT_MS)
+                val activeEngine = sharedEngine
+                val raw = when {
+                    activeEngine != null -> engineMutex.withLock {
+                        val (systemPrompt, examples) = wordListPromptAndExamples(lang)
+                        val conversation = createConversation(activeEngine, systemPrompt, examples, WORD_LIST_OUTPUT_TOKENS)
+                        decode(conversation, buildWordListTurn(ctx), WORD_LIST_TIMEOUT_MS)
+                    }
+                    else -> {
+                        val geminiKey = resolveGeminiApiKey()
+                        if (geminiKey.isEmpty()) {
+                            Log.w(TAG, "Gemma engine unavailable, keeping built-in context words")
+                            return@launch
+                        }
+                        val (systemPrompt, examples) = wordListPromptAndExamples(lang)
+                        val payload = buildGeminiRequestPayload(
+                            systemPrompt = systemPrompt,
+                            examples = examples,
+                            userTurn = buildWordListTurn(ctx),
+                            maxOutputTokens = WORD_LIST_OUTPUT_TOKENS
+                        )
+                        requestGeminiGenerateContent(geminiKey, payload)
+                    }
                 }
                 val words = parseWordList(raw)
                 Log.i(TIMING_TAG, "words lang=$lang ms=${System.currentTimeMillis() - startMs} context=\"$ctx\" -> $words")
@@ -338,6 +389,33 @@ class GemmaManager {
             } catch (e: Throwable) {
                 Log.e(TAG, "Error generating context words with Gemma: ${e.message}", e)
             }
+        }
+    }
+
+    fun interface YesNoCallback {
+        fun onResult(isYesNo: Boolean)
+    }
+
+    /**
+     * Uses Gemini to decide whether a spoken or typed caregiver sentence [question] is a Yes/No question
+     * when the fast syntactic rule in [com.demo.opencv.yesno.YesNoQuestion] did not already match it.
+     */
+    fun checkYesNoQuestion(question: String?, callback: YesNoCallback) {
+        val q = question?.trim().orEmpty()
+        if (q.isEmpty() || llmDeferred) {
+            callback.onResult(false)
+            return
+        }
+        scope.launch {
+            val isYesNo = try {
+                val geminiKey = resolveGeminiApiKey()
+                if (geminiKey.isEmpty()) false
+                else classifyYesNoWithGemini(geminiKey, q)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Error classifying yes/no question with Gemini: ${e.message}")
+                false
+            }
+            callback.onResult(isYesNo)
         }
     }
 
@@ -389,6 +467,13 @@ class GemmaManager {
         private const val TIMING_TAG = "GemmaTiming"
         const val DEBUG_ACTION = "com.vakyam.debug.GEMMA"
         const val MODEL_FILE_NAME = "gemma-4-E2B-it.litertlm"
+        /** Kept off during phone testing so the 2B local LiteRT-LM model is never loaded onto GPU/CPU and the device stays cool. */
+        const val LOCAL_LLM_ENABLED = false
+        const val GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+        const val GEMINI_MODEL = BolnaCatalog.GEMINI_FAST_MODEL
+        const val GEMINI_FALLBACK_MODEL = BolnaCatalog.GEMINI_LLM_MODEL
+        private const val GEMINI_CONNECT_TIMEOUT_MS = 6_000
+        private const val GEMINI_READ_TIMEOUT_MS = 10_000
         private const val MAX_CONTEXT_TOKENS = 1024
         private const val MAX_OUTPUT_TOKENS = 64
         private const val REDUCED_OUTPUT_TOKENS = 20
@@ -407,6 +492,126 @@ class GemmaManager {
 
         @Volatile
         private var defaultInstance: GemmaManager? = null
+
+        internal fun thinkingConfigFor(model: String): Map<String, Any?> = when {
+            model.startsWith("gemini-2.5") -> mapOf("thinkingBudget" to 0)
+            model.startsWith("gemini-3.8") || model.startsWith("gemini-3.7") || model.startsWith("gemini-3.6") ->
+                mapOf("thinkingLevel" to "LOW")
+            else -> mapOf("thinkingLevel" to "MINIMAL")
+        }
+
+        internal fun buildGeminiRequestPayload(
+            systemPrompt: String,
+            examples: List<Pair<String, String>>,
+            userTurn: String,
+            maxOutputTokens: Int,
+            temperature: Double = 0.3,
+            model: String = GEMINI_MODEL
+        ): Map<String, Any?> {
+            val contents = ArrayList<Map<String, Any?>>(examples.size * 2 + 1)
+            for ((user, modelReply) in examples) {
+                contents += mapOf("role" to "user", "parts" to listOf(mapOf("text" to user)))
+                contents += mapOf("role" to "model", "parts" to listOf(mapOf("text" to modelReply)))
+            }
+            contents += mapOf("role" to "user", "parts" to listOf(mapOf("text" to userTurn)))
+            return mapOf(
+                "system_instruction" to mapOf("parts" to listOf(mapOf("text" to systemPrompt))),
+                "contents" to contents,
+                "generationConfig" to mapOf(
+                    "temperature" to temperature,
+                    "topP" to 0.9,
+                    "topK" to 20,
+                    "maxOutputTokens" to maxOutputTokens,
+                    "thinkingConfig" to thinkingConfigFor(model)
+                )
+            )
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        internal fun extractGeminiResponseText(rawJson: String): String {
+            val root = BolnaJson.parseObject(rawJson) ?: return ""
+            val candidates = root.list("candidates") ?: return ""
+            val first = candidates.firstOrNull() as? Map<String, Any?> ?: return ""
+            val content = first.obj("content") ?: return ""
+            val parts = content.list("parts") ?: return ""
+            return parts.mapNotNull { part ->
+                val map = part as? Map<String, Any?> ?: return@mapNotNull null
+                if (map["thought"] == true) null else map.str("text")
+            }.joinToString("")
+        }
+
+        internal fun requestGeminiGenerateContent(
+            apiKey: String,
+            payload: Map<String, Any?>,
+            model: String = GEMINI_MODEL
+        ): String {
+            if (apiKey.isBlank()) return ""
+            val url = URL("$GEMINI_API_BASE_URL/$model:generateContent?key=${apiKey.trim()}")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = GEMINI_CONNECT_TIMEOUT_MS
+                readTimeout = GEMINI_READ_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+            return try {
+                conn.outputStream.use { it.write(BolnaJson.write(payload).toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                if (code in 200..299) extractGeminiResponseText(body) else {
+                    Log.w(TAG, "Gemini API HTTP $code: ${body.take(200)}")
+                    ""
+                }
+            } catch (e: Throwable) {
+                Log.w(TAG, "Gemini API request failed: ${e.message}")
+                ""
+            } finally {
+                conn.disconnect()
+            }
+        }
+
+        private const val YES_NO_SYSTEM_PROMPT =
+            "You classify sentences spoken or typed by a caregiver to an ALS patient who uses an eye-gaze communicator. " +
+            "The sentence may be in English or Hinglish (Hindi in Roman script). " +
+            "Decide if the sentence is a YES/NO question that the patient can answer simply with Yes or No " +
+            "(including casual questions without 'kya' or 'do', like 'thanda paani peena hai?', 'AC band kar doon?', 'feeling cold?'). " +
+            "If it asks what, where, when, who, how, which, offers a mutually exclusive choice ('tea or coffee', 'chai ya coffee'), " +
+            "or is a plain statement ('khana ready hai', 'I am going out'), it is OPEN. " +
+            "Reply with ONLY one token: YES_NO or OPEN."
+
+        internal val YES_NO_EXAMPLES = listOf(
+            "Do you want some water?" to "YES_NO",
+            "thanda paani peena hai" to "YES_NO",
+            "AC band kar doon" to "YES_NO",
+            "feeling better now" to "YES_NO",
+            "What do you want to eat?" to "OPEN",
+            "aapko khane me kya chahiye" to "OPEN",
+            "chai ya coffee loge" to "OPEN",
+            "khana ready hai" to "OPEN"
+        )
+
+        internal fun parseYesNoClassification(raw: String): Boolean {
+            val token = raw.trim().uppercase()
+                .replace(Regex("[^A-Z_]"), " ")
+                .trim()
+                .split(Regex("\\s+"))
+                .firstOrNull().orEmpty()
+            return token == "YES_NO" || token == "YESNO" || token == "YES"
+        }
+
+        internal fun classifyYesNoWithGemini(apiKey: String, question: String): Boolean {
+            if (question.isBlank() || apiKey.isBlank()) return false
+            val payload = buildGeminiRequestPayload(
+                systemPrompt = YES_NO_SYSTEM_PROMPT,
+                examples = YES_NO_EXAMPLES,
+                userTurn = question.trim(),
+                maxOutputTokens = 8,
+                temperature = 0.0
+            )
+            val response = requestGeminiGenerateContent(apiKey, payload)
+            return parseYesNoClassification(response)
+        }
 
         // Caregivers often ask in Hinglish whatever the patient types in, so both prompts must read it by meaning.
         private const val HINGLISH_CONTEXT_NOTE = "The Context is what the caregiver just said; it may be in English or in Hinglish (Hindi written in English letters). Understand its meaning before answering, e.g. \"aapko khane me kya chahiye\" means \"what do you want to eat\" and \"dard kahan ho raha hai\" means \"where does it hurt\"."

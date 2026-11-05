@@ -140,7 +140,7 @@ data class BolnaExecution(
                 // YesNoQuestion knows English and Hinglish only. The extraction was asked for yes/no questions
                 // alone, so in other languages (Marathi "…pahije ka?") it is trusted unless it opens with a
                 // question word that wants a longer answer.
-                if (YesNoQuestion.isYesNo(asked) || !opensWithQuestionWord(asked)) return asked
+                if (!wasSpokenOnlyByAgent(asked, transcript) && (YesNoQuestion.isYesNo(asked) || !opensWithQuestionWord(asked))) return asked
             }
             if (transcript.isNullOrBlank()) return null
             for (line in transcript.lines().map { it.trim() }.filter { it.isNotEmpty() }.asReversed()) {
@@ -158,6 +158,23 @@ data class BolnaExecution(
         }
 
         private val AGENT_PREFIXES = listOf("assistant:", "agent:", "ai:", "bot:")
+
+        private fun wasSpokenOnlyByAgent(question: String, transcript: String?): Boolean {
+            if (transcript.isNullOrBlank()) return false
+            val target = question.trim().trimEnd('?', '.', '!').lowercase(Locale.ROOT)
+            if (target.isEmpty()) return false
+            var inAgent = false
+            var inUser = false
+            for (raw in transcript.lines()) {
+                val line = raw.trim().lowercase(Locale.ROOT)
+                if (line.isEmpty()) continue
+                val isAgent = AGENT_PREFIXES.any { line.startsWith(it) }
+                if (line.contains(target)) {
+                    if (isAgent) inAgent = true else inUser = true
+                }
+            }
+            return inAgent && !inUser
+        }
 
         private val QUESTION_WORDS = setOf(
             "what", "when", "where", "who", "whom", "whose", "why", "which", "how",

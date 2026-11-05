@@ -3,12 +3,27 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
-// The Bolna API key for debug builds comes from local.properties (bolna.apiKey=bn-...), which git ignores,
-// so a key is never committed. Release builds get none; the caregiver enters it in Settings.
+// API keys and pre-provisioned agent IDs for debug builds come from local.properties or .env (both gitignored),
+// so secrets are never committed. Release builds get empty defaults; the caregiver enters them in Settings.
 def localProps = new Properties()
 def localPropsFile = rootProject.file('local.properties')
 if (localPropsFile.exists()) localPropsFile.withInputStream { localProps.load(it) }
-def bolnaDebugKey = (localProps.getProperty('bolna.apiKey') ?: System.getenv('BOLNA_API_KEY') ?: '').trim()
+
+def envProps = new Properties()
+def envFile = rootProject.file('.env')
+if (envFile.exists()) envFile.withInputStream { envProps.load(it) }
+
+def resolveEnv = { String propKey, String envKey ->
+    (localProps.getProperty(propKey) ?: envProps.getProperty(envKey) ?: System.getenv(envKey) ?: '').trim()
+}
+
+def bolnaDebugKey = resolveEnv('bolna.apiKey', 'BOLNA_API_KEY')
+def geminiDebugKey = resolveEnv('gemini.apiKey', 'GEMINI_API_KEY')
+def sarvamDebugKey = resolveEnv('sarvam.apiKey', 'SARVAM_API_KEY')
+def bolnaDebugAgentId = resolveEnv('bolna.agentId', 'BOLNA_AGENT_ID')
+def bolnaDebugInboundAgentId = resolveEnv('bolna.inboundAgentId', 'BOLNA_INBOUND_AGENT_ID')
+def bolnaDebugCaregiverPhone = resolveEnv('bolna.caregiverPhone', 'BOLNA_CAREGIVER_PHONE')
+def bolnaDebugEmergencyPhone = resolveEnv('bolna.emergencyPhone', 'BOLNA_EMERGENCY_PHONE')
 
 android {
     namespace 'com.demo.opencv'
@@ -23,7 +38,7 @@ android {
 
 
     defaultConfig {
-        applicationId "com.vakyam.app"
+        applicationId "com.vakyam.bolna"
         minSdk 26
         targetSdk 34
         versionCode 2
@@ -31,6 +46,12 @@ android {
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "BOLNA_API_KEY", "\"\""
+        buildConfigField "String", "GEMINI_API_KEY", "\"\""
+        buildConfigField "String", "SARVAM_API_KEY", "\"\""
+        buildConfigField "String", "BOLNA_AGENT_ID", "\"\""
+        buildConfigField "String", "BOLNA_INBOUND_AGENT_ID", "\"\""
+        buildConfigField "String", "BOLNA_CAREGIVER_PHONE", "\"\""
+        buildConfigField "String", "BOLNA_EMERGENCY_PHONE", "\"\""
     }
 
     aaptOptions {
@@ -40,6 +61,12 @@ android {
     buildTypes {
         debug {
             buildConfigField "String", "BOLNA_API_KEY", "\"${bolnaDebugKey}\""
+            buildConfigField "String", "GEMINI_API_KEY", "\"${geminiDebugKey}\""
+            buildConfigField "String", "SARVAM_API_KEY", "\"${sarvamDebugKey}\""
+            buildConfigField "String", "BOLNA_AGENT_ID", "\"${bolnaDebugAgentId}\""
+            buildConfigField "String", "BOLNA_INBOUND_AGENT_ID", "\"${bolnaDebugInboundAgentId}\""
+            buildConfigField "String", "BOLNA_CAREGIVER_PHONE", "\"${bolnaDebugCaregiverPhone}\""
+            buildConfigField "String", "BOLNA_EMERGENCY_PHONE", "\"${bolnaDebugEmergencyPhone}\""
         }
         release {
             minifyEnabled false

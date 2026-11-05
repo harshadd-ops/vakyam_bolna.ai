@@ -38,6 +38,12 @@ class BolnaPayloadsTest {
         assertEquals("shubh", voice.str("voice_id"))
         assertEquals("bulbul:v3", voice.str("model"))
         assertEquals("mr", voice.str("language"))
+        assertEquals("bulbul:v4-flash", BolnaCatalog.SARVAM_TTS_FLASH_MODEL)
+
+        val llm = tools.obj("llm_agent")!!.obj("llm_config")!!
+        assertEquals("google", llm.str("provider"))
+        assertEquals("google", llm.str("family"))
+        assertEquals("gemini-2.5-flash", llm.str("model"))
 
         val taskConfig = task.obj("task_config")!!
         assertEquals(100L, taskConfig["incremental_delay"])

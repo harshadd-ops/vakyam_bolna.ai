@@ -46,6 +46,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.demo.opencv.AI.BolnaManager;
 import com.demo.opencv.AI.BolnaPayloads;
+import com.demo.opencv.AI.GemmaManager;
 import com.demo.opencv.features.blinkkeyboard.BlinkKeyboard;
 import com.demo.opencv.features.blinkkeyboard.EyeClosureEstimator;
 import com.demo.opencv.fragments.calibration_display;
@@ -654,13 +655,29 @@ public class MainActivity extends AppCompatActivity
 
     @Override
     public void contextTyped(String context) {
+        presenter.onCallerMessage(context);
         onSentenceForPatient(context);
     }
 
     /** A yes/no question put to the patient in Type is answered on the Yes / No screen instead of by spelling. */
     @Override
     public void onSentenceForPatient(String sentence) {
-        if (!YesNoQuestion.isYesNo(sentence)) return;
+        if (sentence == null || sentence.trim().isEmpty()) return;
+        if (YesNoQuestion.isYesNo(sentence)) {
+            openYesNoIfInTextMode(sentence);
+            return;
+        }
+        GemmaManager.getInstance().checkYesNoQuestion(sentence, isYesNo -> {
+            if (!isYesNo) return;
+            UserDataManager app = (UserDataManager) getApplication();
+            String activeContext = app.getTextEntryContext() != null ? app.getTextEntryContext().trim() : "";
+            if (sentence.trim().equals(activeContext)) {
+                openYesNoIfInTextMode(sentence);
+            }
+        });
+    }
+
+    private void openYesNoIfInTextMode(String sentence) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || yesNo == null || !Objects.equals(presenter.getMode(), "Text")) return;
             yesNo.open(sentence);

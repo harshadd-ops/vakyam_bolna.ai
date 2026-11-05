@@ -119,6 +119,7 @@ class BolnaManager internal constructor(
         val phoneNumberId: String = "",
         val replyByCall: Boolean = true,
         val demoMode: Boolean = false,
+        val geminiApiKey: String = "",
     ) {
         val agentSettings: BolnaPayloads.AgentSettings
             get() = BolnaPayloads.AgentSettings(
@@ -194,6 +195,17 @@ class BolnaManager internal constructor(
         val settings = config.agentSettings
         val done = store.dispositionsFor().split(',').filter { it.isNotBlank() }.toMutableSet()
         return try {
+            if (config.geminiApiKey.isNotBlank() && !config.demoMode) {
+                try {
+                    t.request(
+                        "POST",
+                        "/providers",
+                        config.apiKey,
+                        BolnaJson.write(linkedMapOf("provider_name" to "GOOGLE", "provider_value" to config.geminiApiKey.trim())),
+                    )
+                } catch (_: Exception) {
+                }
+            }
             val outbound = upsertAgent(t, config.apiKey, config.agentId, BolnaPayloads.outboundAgent(settings))
             if (outbound.first == null) return Outcome(false, "Outbound agent: ${outbound.second}")
             val inbound = upsertAgent(t, config.apiKey, config.inboundAgentId, BolnaPayloads.inboundAgent(settings))
@@ -603,10 +615,10 @@ class BolnaManager internal constructor(
     class AppStore(private val app: UserDataManager) : Store, FingerprintAware {
         override fun load() = Config(
             apiKey = app.effectiveBolnaApiKey,
-            agentId = app.bolnaAgentId,
-            inboundAgentId = app.bolnaInboundAgentId,
-            caregiverPhone = app.bolnaCaregiverPhone,
-            emergencyPhone = app.bolnaEmergencyPhone,
+            agentId = app.effectiveBolnaAgentId,
+            inboundAgentId = app.effectiveBolnaInboundAgentId,
+            caregiverPhone = app.effectiveBolnaCaregiverPhone,
+            emergencyPhone = app.effectiveBolnaEmergencyPhone,
             fromPhone = app.bolnaFromPhone,
             patientName = app.bolnaPatientName,
             callLanguage = app.bolnaCallLanguage,
@@ -615,6 +627,7 @@ class BolnaManager internal constructor(
             phoneNumberId = app.bolnaPhoneNumberId,
             replyByCall = app.isBolnaReplyByCall,
             demoMode = app.isBolnaDemoMode,
+            geminiApiKey = app.effectiveGeminiApiKey,
         )
 
         override fun saveAgentIds(outboundId: String, inboundId: String, fingerprint: String, dispositionsFor: String) {
@@ -624,10 +637,26 @@ class BolnaManager internal constructor(
             app.bolnaDispositionsFor = dispositionsFor
         }
 
-        override fun dispositionsFor(): String = app.bolnaDispositionsFor
+        override fun dispositionsFor(): String =
+            listOf(app.bolnaDispositionsFor, com.demo.opencv.BuildConfig.BOLNA_AGENT_ID, com.demo.opencv.BuildConfig.BOLNA_INBOUND_AGENT_ID)
+                .flatMap { it.split(',') }
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+                .joinToString(",")
+
         override fun inboundSeen(): String = app.bolnaInboundSeen
         override fun saveInboundSeen(value: String) { app.bolnaInboundSeen = value }
-        override fun savedFingerprint(): String = app.bolnaAgentFingerprint
+        override fun savedFingerprint(): String = app.bolnaAgentFingerprint.ifBlank {
+            if (app.effectiveBolnaAgentId.isNotBlank()) {
+                BolnaPayloads.AgentSettings(
+                    patientName = "Patient",
+                    languageCode = BolnaCatalog.DEFAULT_LANGUAGE,
+                    voiceId = BolnaCatalog.DEFAULT_VOICE,
+                    emergencyPhone = app.effectiveBolnaEmergencyPhone.ifBlank { null },
+                ).fingerprint()
+            } else ""
+        }
         override fun recentPhrases(): List<String> = try { PersonalLexicon.get(app).phrases(3) } catch (e: Exception) { emptyList() }
     }
 

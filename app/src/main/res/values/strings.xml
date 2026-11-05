@@ -1,6 +1,6 @@
 <resources>
     <!-- Untranslatable Strings -->
-    <string name="app_name" translatable="false">Vakyam</string>
+    <string name="app_name" translatable="false">Vakyam Bolna</string>
 
     <!-- Gaze Types -->
     <string name="Straight">Straight</string>

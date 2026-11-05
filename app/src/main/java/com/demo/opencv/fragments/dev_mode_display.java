@@ -300,13 +300,13 @@ public class dev_mode_display extends Fragment {
             bolnaApiKeyInput.setHint(R.string.Bolna_HintApiKeyFromBuild);
         }
         bolnaPatientNameInput.setText(u.getBolnaPatientName());
-        bolnaPhoneInput.setText(u.getBolnaCaregiverPhone());
-        bolnaEmergencyPhoneInput.setText(u.getBolnaEmergencyPhone());
+        bolnaPhoneInput.setText(u.getEffectiveBolnaCaregiverPhone());
+        bolnaEmergencyPhoneInput.setText(u.getEffectiveBolnaEmergencyPhone());
         bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
         bolnaAlertUrlInput.setText(u.getBolnaAlertWebhookUrl());
         bolnaPhoneNumberIdInput.setText(u.getBolnaPhoneNumberId());
-        bolnaAgentIdInput.setText(u.getBolnaAgentId());
-        bolnaInboundAgentIdInput.setText(u.getBolnaInboundAgentId());
+        bolnaAgentIdInput.setText(u.getEffectiveBolnaAgentId());
+        bolnaInboundAgentIdInput.setText(u.getEffectiveBolnaInboundAgentId());
         bolnaLanguageSpinner.setSelection(BolnaCatalog.languageIndex(u.getBolnaCallLanguage()));
         bolnaVoiceSpinner.setSelection(BolnaCatalog.voiceIndex(u.getBolnaVoiceId()));
         bolnaReplyByCallCheck.setChecked(u.isBolnaReplyByCall());
@@ -367,7 +367,7 @@ public class dev_mode_display extends Fragment {
             String sentence = "Hinglish".equals(u.getLanguage())
                     ? "Mujhe paani chahiye, kya aap aa sakte hain?"
                     : "I would like some water, could you come to my room?";
-            showBolnaStatus("Calling " + u.getBolnaCaregiverPhone() + " with \"" + sentence + "\"…");
+            showBolnaStatus("Calling " + u.getEffectiveBolnaCaregiverPhone() + " with \"" + sentence + "\"…");
             bolna.triggerOutboundCall(requireActivity(), sentence, "water, come", u.getLanguage(),
                     result -> showBolnaStatus("Call [" + result.getStatus() + "]: " + result.getMessage()), null);
         });
@@ -416,8 +416,8 @@ public class dev_mode_display extends Fragment {
         int voice = bolnaVoiceSpinner.getSelectedItemPosition();
         if (voice >= 0 && voice < BolnaCatalog.VOICES.size()) u.setBolnaVoiceId(BolnaCatalog.VOICES.get(voice).getId());
         bolnaPatientNameInput.setText(u.getBolnaPatientName());
-        bolnaPhoneInput.setText(u.getBolnaCaregiverPhone());
-        bolnaEmergencyPhoneInput.setText(u.getBolnaEmergencyPhone());
+        bolnaPhoneInput.setText(u.getEffectiveBolnaCaregiverPhone());
+        bolnaEmergencyPhoneInput.setText(u.getEffectiveBolnaEmergencyPhone());
         bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
     }
 
