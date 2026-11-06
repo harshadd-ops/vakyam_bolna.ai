@@ -56,6 +56,7 @@
     <string name="QuickChat_Category5_4">Mujhe hospital jana hai.</string>
     <string name="QuickChat_Category5_5">Main theek hoon.</string>
 
+    <string name="QuickChat_CallCaregiver">Caregiver ko call karein</string>
     <string name="QuickChat_MyPhrases">Mere vaakya</string>
     <string name="QuickChat_MyPhrasesEmpty">Text ya Spell mein bole gaye vaakya yahan dikhenge.</string>
 
@@ -85,6 +86,8 @@
     <string name="Bolna_Close">Band karein</string>
     <string name="Bolna_Stop">Call rokein</string>
     <string name="Bolna_SosConfirm">Kya abhi emergency madad ke liye call karein?</string>
+    <string name="Bolna_CallCaregiverConfirm">Kya caregiver ko call karein?</string>
+    <string name="Bolna_CaregiverCallSpoken">Caregiver ko call kar rahe hain</string>
     <string name="Bolna_SosNotSetUp">SOS ke liye Settings mein Bolna set karein: %1$s nahi hai</string>
     <string name="Bolna_Incoming">Aane wali call</string>
     <string name="Bolna_SosCall">SOS call</string>
@@ -95,6 +98,7 @@
     <string name="Bolna_CallLanguage">Call ki bhasha</string>
     <string name="Bolna_Voice">Sarvam aawaz</string>
     <string name="Bolna_ReplyByCall">Mera haan / nahi jawab phone par bhejein</string>
+    <string name="Bolna_CallNotSetUp">Call ke liye Settings mein Bolna setup karein: %1$s missing</string>
     <string name="Bolna_InboundMonitor">Aane wali call dekhein</string>
     <string name="Bolna_DemoMode">Demo simulation (bina network)</string>
     <string name="TextEntry_ReplyLiveCall">Live call par jawab</string>

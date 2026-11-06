@@ -101,14 +101,8 @@ public class TextEntryManager {
     }
 
     private void scheduleLiveAutoUtter(long delayMs) {
-        if (mContext == null || !BolnaManager.getInstance().hasPendingLiveTurn() || current.Words.isEmpty()) return;
-        try {
-            if (liveAutoUtterHandler == null) {
-                liveAutoUtterHandler = new Handler(Looper.getMainLooper());
-            }
-            liveAutoUtterHandler.removeCallbacks(liveAutoUtterRunnable);
-            liveAutoUtterHandler.postDelayed(liveAutoUtterRunnable, delayMs);
-        } catch (Throwable ignored) {}
+        // Disabled: Never auto-utter without explicit patient confirmation (gaze at Finish / Speak).
+        // Live calls must wait for the patient to either pick YES/NO or finish typing and select Finish.
     }
 
     private void cancelLiveAutoUtter() {

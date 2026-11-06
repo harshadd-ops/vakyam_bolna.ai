@@ -260,7 +260,7 @@ class BolnaManagerTest {
         assertTrue(done.inbound)
         assertTrue(done.finished)
         assertEquals("+919822222222", done.answerBackNumber)
-        assertEquals("Kya main aate hue aapke liye dawai le aaun?", done.questionForPatient)
+        assertEquals("Kya aapne dawai kha li?", done.questionForPatient)
         assertTrue(updates.any { it.phase.live })
     }
 

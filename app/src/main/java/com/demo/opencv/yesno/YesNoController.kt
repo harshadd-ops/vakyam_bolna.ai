@@ -110,7 +110,8 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         main.removeCallbacks(noAnswerTask)
         overlay.showResult(answer)
         val sosConfirm = activity.getString(R.string.Bolna_SosConfirm)
-        val spokenText = if (currentQuestion.isNotBlank() && currentQuestion != sosConfirm) {
+        val caregiverConfirm = activity.getString(R.string.Bolna_CallCaregiverConfirm)
+        val spokenText = if (currentQuestion.isNotBlank() && currentQuestion != sosConfirm && currentQuestion != caregiverConfirm) {
             YesNoQuestion.buildContextualReply(currentQuestion, answer == Answer.YES)
         } else {
             activity.getString(if (answer == Answer.YES) R.string.YesNo_Yes else R.string.YesNo_No)

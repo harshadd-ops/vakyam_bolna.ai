@@ -21,11 +21,18 @@ public class QuickChatManager {
     private String[] myPhrases = new String[0]; // fixed while the page is open so entries do not move under the user's gaze
     private String language = "English";
     private HinglishDetector hinglishDetector = HinglishDetector.get(null);
+    public interface CaregiverCallRequester {
+        void requestCaregiverCall();
+    }
+    private CaregiverCallRequester caregiverCallRequester;
+    public void setCaregiverCallRequester(CaregiverCallRequester requester) {
+        this.caregiverCallRequester = requester;
+    }
     private SosRequester sosRequester; // offers an SOS call after an emergency phrase, confirmed on the Yes/No screen
     static final int MEDICAL_MODE = 5;
     static final int[] SOS_PHRASES = {2, 4}; // "I feel extreme pain.", "I need to go to the hospital."
     String[] modeStrings = {
-            String.valueOf(R.string.QuickChat_MyPhrases),
+            String.valueOf(R.string.QuickChat_CallCaregiver),
             String.valueOf(R.string.QuickChat_Category1),
             String.valueOf(R.string.QuickChat_Category2),
             String.valueOf(R.string.QuickChat_Category3),
@@ -60,11 +67,15 @@ public class QuickChatManager {
 
         // up gaze = 0, left gaze = 1, right gaze = 2, closed = 3, left-up gaze = 4, right-up gaze = 5
         if (selection != -1) {
-            if (selection == 0) { // back button
+            if (selection == 0) { // back button or call caregiver
                 if (mode != 0) {
                     mode = 0; // back to main page from the categories
                 } else {
-                    openMyPhrases();
+                    if (caregiverCallRequester != null) {
+                        caregiverCallRequester.requestCaregiverCall();
+                    } else {
+                        openMyPhrases();
+                    }
                 }
             } else if (selection >= 1 && selection <= MAX_MODES) { // only valid 1..5
                 if (mode == 0) {

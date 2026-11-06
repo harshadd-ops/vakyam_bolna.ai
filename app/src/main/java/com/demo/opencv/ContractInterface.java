@@ -19,6 +19,7 @@ public interface ContractInterface {
         void openQuickChat();
         void onSentenceForPatient(String sentence); // said into the microphone or typed as context
         void requestSosConfirmation(String sentence); // ask "Call for emergency help now?" on the Yes/No screen
+        void requestCaregiverCall(); // initiate call to caregiver from Quick Chat
     }
 
     interface Model {

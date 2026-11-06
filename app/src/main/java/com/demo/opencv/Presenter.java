@@ -104,6 +104,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         quickChatManager.setLanguage(userDataManager.getLanguage());
         textEntryManager.setSosRequester(mainView::requestSosConfirmation);
         quickChatManager.setSosRequester(mainView::requestSosConfirmation);
+        quickChatManager.setCaregiverCallRequester(mainView::requestCaregiverCall);
 
         clinicalData = new ClinicalData();
         appliveData.calibrationInstruction = "Eye Calibration";
