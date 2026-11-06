@@ -134,6 +134,8 @@ object BolnaPayloads {
                 "number_of_words_for_interruption" to 2,
                 "call_terminate" to callTerminate,
                 "backchanneling" to false,
+                "check_if_user_online" to false,
+                "trigger_user_online_message_after" to 45,
             ),
         )
     }
@@ -284,15 +286,15 @@ object BolnaPayloads {
             return """
                 You are Vakyam's voice on a live interactive phone call, speaking on behalf of $name. $name has a severe speech and motor impairment (for example ALS or locked-in syndrome) and cannot speak or use their hands, but understands everything. They composed the message below with their eyes on the Vakyam app, and you are their voice.
                 Call purpose: {call_purpose}
-                Message from $name: "{patient_sentence}" (keywords they picked: {raw_keywords}).
+                Message from $name: {patient_sentence} (keywords they picked: {raw_keywords}).
                 Urgency: {urgency_level}. Tone: {facial_tone}. {tone_instructions}
                 Things $name says often: {recent_phrases}.
                 Rules:
                 1. Your opening line has already delivered the message. Hold the rest of the call in {call_language}. If the listener speaks another language, reply in theirs. If they did not understand, restate the message simply in {call_language}.
                 2. Never guess what $name wants. Whenever the listener asks $name ANY question (whether open-ended like what to eat or where it hurts, or a yes/no question), DO NOT end the call. Immediately invoke the $LIVE_CONTEXT_TOOL tool with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions).
                 3. If $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status still_typing, DO NOT speak a normal text response first; immediately call $LIVE_WAIT_TOOL with wait set to yes so its pre_call_message reassures the listener while $name finishes selecting words with their eyes.
-                4. As soon as $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply clearly and warmly to the listener in {call_language}, then stay on the line for their next follow-up question.
-                5. Keep every reply to one or two short sentences. Be warm and respectful.
+                4. As soon as $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply clearly and warmly to the listener in {call_language} WITHOUT any quotation marks, then ask if they want to ask anything else and stay on the line for their next follow-up question.
+                5. NEVER output double quotes ("), single quotes ('), asterisks (*), or markdown in your spoken responses, because quotation marks break the voice synthesizer. Keep every reply to one or two short plain-text sentences. Be warm and respectful.
                 6. $emergencyRule
                 7. Only end the call when the listener has no more questions or says goodbye.
             """.trimIndent()
@@ -327,8 +329,8 @@ object BolnaPayloads {
                 1. Ask the caller's name and how they are related to $name, if they have not said.
                 2. Whenever the caller asks $name ANY question (open-ended like what $name wants to eat or where it hurts, or a yes/no question) or wants a reply from $name, DO NOT hang up and DO NOT say you will call back later. Immediately call the $LIVE_CONTEXT_TOOL tool with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes/no questions).
                 3. If $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status still_typing, DO NOT output normal text first; immediately call $LIVE_WAIT_TOOL with wait set to yes so its pre_call_message keeps the caller warmly updated while $name finishes selecting words with their eyes.
-                4. When $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply aloud to the caller and stay on the call for their next follow-up question.
-                5. Never answer on $name's behalf and never guess what $name wants.
+                4. When $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply aloud to the caller WITHOUT any quotation marks, ask if they want to ask anything else, and stay on the call for their next follow-up question.
+                5. Never answer on $name's behalf, never guess what $name wants, and NEVER use quotation marks ("), single quotes ('), asterisks (*), or markdown in your spoken responses.
                 6. If the caller reports an emergency or says $name may be in danger, tell them to call emergency services (112) at once${if (hasTransfer) ", and offer to connect the family emergency contact with the $TRANSFER_TOOL tool" else ""}.
                 7. Keep replies short and polite, and stay on the line until the caller has finished talking with $name.
             """.trimIndent()
@@ -368,32 +370,40 @@ object BolnaPayloads {
 
     /** `POST /v2/agent` / `PUT /v2/agent/{id}` body for the Outbound Envoy (messages, SOS, answers). */
     @JvmStatic
-    fun outboundAgent(settings: AgentSettings): Map<String, Any?> = agentConfig(
-        agentName = "Vakyam Outbound Envoy - ${settings.patientName}",
-        // The app writes the whole opening line per call, in the call language, so the message is heard at once.
-        welcome = "{opening_line}",
-        settings = settings,
-        task = conversationTask(
-            settings.languageCode, settings.voiceId, KEYWORDS,
-            agentTools(settings, includeAlert = true),
-            hangupAfterSilence = 10, callTerminate = 120,
-        ),
-        prompt = outboundSystemPrompt(settings),
-    )
+    fun outboundAgent(settings: AgentSettings): Map<String, Any?> {
+        val hasLiveBridge = normalizeBridgeBaseUrl(settings.liveBridgeUrl).isNotEmpty()
+        return agentConfig(
+            agentName = "Vakyam Outbound Envoy - ${settings.patientName}",
+            // The app writes the whole opening line per call, in the call language, so the message is heard at once.
+            welcome = "{opening_line}",
+            settings = settings,
+            task = conversationTask(
+                settings.languageCode, settings.voiceId, KEYWORDS,
+                agentTools(settings, includeAlert = true),
+                hangupAfterSilence = if (hasLiveBridge) 45 else 10,
+                callTerminate = if (hasLiveBridge) 300 else 120,
+            ),
+            prompt = outboundSystemPrompt(settings),
+        )
+    }
 
     /** Body for the Inbound Envoy, which answers the patient's Bolna number. Its greeting has no variables. */
     @JvmStatic
-    fun inboundAgent(settings: AgentSettings): Map<String, Any?> = agentConfig(
-        agentName = "Vakyam Inbound Envoy - ${settings.patientName}",
-        welcome = BolnaCatalog.inboundGreeting(settings.languageCode, settings.patientName),
-        settings = settings,
-        task = conversationTask(
-            settings.languageCode, settings.voiceId, KEYWORDS,
-            agentTools(settings, includeAlert = false),
-            hangupAfterSilence = 12, callTerminate = 180,
-        ),
-        prompt = inboundSystemPrompt(settings),
-    )
+    fun inboundAgent(settings: AgentSettings): Map<String, Any?> {
+        val hasLiveBridge = normalizeBridgeBaseUrl(settings.liveBridgeUrl).isNotEmpty()
+        return agentConfig(
+            agentName = "Vakyam Inbound Envoy - ${settings.patientName}",
+            welcome = BolnaCatalog.inboundGreeting(settings.languageCode, settings.patientName),
+            settings = settings,
+            task = conversationTask(
+                settings.languageCode, settings.voiceId, KEYWORDS,
+                agentTools(settings, includeAlert = false),
+                hangupAfterSilence = if (hasLiveBridge) 45 else 12,
+                callTerminate = if (hasLiveBridge) 300 else 150,
+            ),
+            prompt = inboundSystemPrompt(settings),
+        )
+    }
 
     /** `POST /dispositions/bulk` body: the post-call questions whose answers come back to the patient's screen. */
     @JvmStatic

@@ -123,15 +123,19 @@ class LiveRelayState:
     def _wait_for_turn_locked(self, turn: Dict[str, Any]) -> Dict[str, Any]:
         deadline = time.monotonic() + self.hold_seconds
         turn["last_activity"] = time.time()
-        while (
-            self.current_turn is not None
-            and self.current_turn.get("turn_id") == turn["turn_id"]
-            and turn.get("status") != "answered"
-        ):
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                break
-            self.cond.wait(timeout=remaining)
+        turn["active_waiters"] = int(turn.get("active_waiters", 0)) + 1
+        try:
+            while (
+                self.current_turn is not None
+                and self.current_turn.get("turn_id") == turn["turn_id"]
+                and turn.get("status") != "answered"
+            ):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                self.cond.wait(timeout=remaining)
+        finally:
+            turn["active_waiters"] = max(0, int(turn.get("active_waiters", 1)) - 1)
 
         turn["last_activity"] = time.time()
         if turn.get("status") == "answered" and turn.get("patient_reply"):
@@ -142,6 +146,10 @@ class LiveRelayState:
                 "turn_id": turn["turn_id"],
                 "question": turn["question"],
                 "patient_reply": reply,
+                "instruction": (
+                    f"Speak this patient reply aloud to the caller in plain spoken words WITHOUT any quotation marks or markdown: "
+                    f"{reply} Then warmly ask the caller if they have another question, and DO NOT end or hang up the call."
+                ),
             }
 
         turn["status"] = "still_typing"
@@ -185,7 +193,16 @@ class LiveRelayState:
             return True
 
     def complete_reply(self, patient_reply: str, turn_id: str = "") -> bool:
-        clean = (patient_reply or "").strip()
+        clean = (
+            (patient_reply or "")
+            .replace('"', "")
+            .replace("'", "")
+            .replace("“", "")
+            .replace("”", "")
+            .replace("`", "")
+            .replace("*", "")
+            .strip()
+        )
         if not clean or clean.lower() == "generating...":
             return False
         with self.cond:
@@ -202,6 +219,12 @@ class LiveRelayState:
 
     def clear(self) -> None:
         with self.cond:
+            turn = self.current_turn
+            if turn is not None:
+                # Never wipe an active turn while Bolna is actively holding/waiting or within 45s of creation while unanswered
+                age = time.time() - float(turn.get("created_at", 0.0))
+                if int(turn.get("active_waiters", 0)) > 0 or (turn.get("status") != "answered" and age < 45.0):
+                    return
             self.current_turn = None
             self.cond.notify_all()
 
@@ -434,6 +457,8 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
                 "number_of_words_for_interruption": 2,
                 "call_terminate": terminate,
                 "backchanneling": False,
+                "check_if_user_online": False,
+                "trigger_user_online_message_after": 45,
             },
         }
 
@@ -442,7 +467,7 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
         f"{patient} has a severe speech and motor impairment (for example ALS or locked-in syndrome) and cannot speak or use their hands, "
         f"but understands everything. They composed the message below with their eyes on the Vakyam app, and you are their voice.\n"
         f"Call purpose: {{call_purpose}}\n"
-        f'Message from {patient}: "{{patient_sentence}}" (keywords they picked: {{raw_keywords}}).\n'
+        f"Message from {patient}: {{patient_sentence}} (keywords they picked: {{raw_keywords}}).\n"
         f"Urgency: {{urgency_level}}. Tone: {{facial_tone}}. {{tone_instructions}}\n"
         f"Things {patient} says often: {{recent_phrases}}.\n"
         f"Rules:\n"
@@ -453,9 +478,9 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
         f"(without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions).\n"
         f"3. If send_context_to_vakyam or wait_for_vakyam_reply returns status still_typing, DO NOT speak a normal text response first; "
         f"immediately call wait_for_vakyam_reply with wait set to yes so its pre_call_message reassures the listener while {patient} finishes selecting words with their eyes.\n"
-        f"4. As soon as send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply clearly and warmly to the listener in {{call_language}}, "
-        f"then stay on the line for their next follow-up question.\n"
-        f"5. Keep every reply to one or two short sentences. Be warm and respectful.\n"
+        f"4. As soon as send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply clearly and warmly to the listener in {{call_language}} WITHOUT any quotation marks, "
+        f"then ask if they want to ask anything else and stay on the line for their next follow-up question.\n"
+        f"5. NEVER output double quotes (\"), single quotes ('), asterisks (*), or markdown in your spoken responses, because quotation marks break the voice synthesizer. Keep every reply to one or two short plain-text sentences. Be warm and respectful.\n"
         f"6. If the urgency is CRITICAL or the call purpose says EMERGENCY, ask the listener to come or to call for medical help immediately. "
         f"If they cannot reach {patient} quickly, ask for family or a doctor, or are unsure what to do, use the transfer_call_family tool to connect the family emergency contact.\n"
         f"7. Only end the call when the listener has no more questions or says goodbye."
@@ -473,8 +498,8 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
         f"or yes_no (only for strict yes/no questions).\n"
         f"3. If send_context_to_vakyam or wait_for_vakyam_reply returns status still_typing, DO NOT output normal text first; "
         f"immediately call wait_for_vakyam_reply with wait set to yes so its pre_call_message keeps the caller warmly updated while {patient} finishes selecting words with their eyes.\n"
-        f"4. When send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply aloud to the caller and stay on the call for their next follow-up question.\n"
-        f"5. Never answer on {patient}'s behalf and never guess what {patient} wants.\n"
+        f"4. When send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply aloud to the caller WITHOUT any quotation marks, ask if they want to ask anything else, and stay on the call for their next follow-up question.\n"
+        f"5. Never answer on {patient}'s behalf, never guess what {patient} wants, and NEVER use quotation marks (\"), single quotes ('), asterisks (*), or markdown in your spoken responses.\n"
         f"6. If the caller reports an emergency or says {patient} may be in danger, tell them to call emergency services (112) at once, "
         f"and offer to connect the family emergency contact with the transfer_call_family tool.\n"
         f"7. Keep replies short and polite, and stay on the line until the caller has finished talking with {patient}."
@@ -485,7 +510,7 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
             "agent_name": f"Vakyam Outbound Envoy - {patient}",
             "agent_type": "other",
             "agent_welcome_message": "{opening_line}",
-            "tasks": [build_task(10, 120)],
+            "tasks": [build_task(45, 300)],
         },
         "agent_prompts": {"task_1": {"system_prompt": outbound_prompt}},
     }
@@ -498,7 +523,7 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
                 f"नमस्ते, यह {patient} का फ़ोन है, Vakyam बोल रहा है। {patient} बोल नहीं सकते, "
                 f"लेकिन आपका संदेश पढ़कर आँखों से हाँ या ना में जवाब देंगे। आप क्या कहना चाहेंगे?"
             ),
-            "tasks": [build_task(12, 180)],
+            "tasks": [build_task(45, 300)],
         },
         "agent_prompts": {"task_1": {"system_prompt": inbound_prompt}},
     }
@@ -531,6 +556,43 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
             print(f"[GET {label} {aid}] Verified tools={tool_names} | turn_url={turn_url} | wait_url={wait_url}", flush=True)
 
 
+def auto_setup_adb_reverse(port: int) -> None:
+    import os
+    import shutil
+    import subprocess
+
+    candidates = []
+    which_adb = shutil.which("adb")
+    if which_adb:
+        candidates.append(which_adb)
+    local_appdata = os.environ.get("LOCALAPPDATA", "")
+    if local_appdata:
+        candidates.append(os.path.join(local_appdata, "Android", "Sdk", "platform-tools", "adb.exe"))
+    android_home = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
+    if android_home:
+        candidates.append(os.path.join(android_home, "platform-tools", "adb.exe"))
+        candidates.append(os.path.join(android_home, "platform-tools", "adb"))
+    home = os.path.expanduser("~")
+    candidates.append(os.path.join(home, "Library", "Android", "sdk", "platform-tools", "adb"))
+    candidates.append(os.path.join(home, "Android", "Sdk", "platform-tools", "adb"))
+
+    adb_bin = next((c for c in candidates if c and os.path.isfile(c)), None)
+    if not adb_bin:
+        return
+    try:
+        out = subprocess.check_output([adb_bin, "devices"], stderr=subprocess.STDOUT, timeout=4).decode("utf-8", errors="ignore")
+        serials = []
+        for line in out.splitlines()[1:]:
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[1] == "device":
+                serials.append(parts[0])
+        for s in serials:
+            subprocess.run([adb_bin, "-s", s, "reverse", f"tcp:{port}", f"tcp:{port}"], timeout=4, check=False)
+            print(f"[ADB] Auto-configured USB bridge (adb -s {s} reverse tcp:{port} tcp:{port})", flush=True)
+    except Exception:
+        pass
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Vakyam x Bolna Live-Call Relay Server")
     parser.add_argument("--host", default="0.0.0.0", help="Host interface to bind (default: 0.0.0.0)")
@@ -556,6 +618,12 @@ def main() -> None:
     if args.provision:
         provision_bolna_agents(bridge_url_override=args.bridge_url)
         return
+
+    auto_setup_adb_reverse(args.port)
+    try:
+        provision_bolna_agents(bridge_url_override=args.bridge_url)
+    except Exception as exc:
+        print(f"[INFO] Skipping startup agent auto-provision ({exc})", flush=True)
 
     state = LiveRelayState(hold_seconds=args.hold_seconds)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(state))

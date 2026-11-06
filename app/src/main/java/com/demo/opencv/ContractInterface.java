@@ -44,6 +44,7 @@ public interface ContractInterface {
         void speakCaregiverMessage(String text);
         void speakPatientText(String text); // in the voice of the patient's language
         void setGazeInputPaused(boolean paused); // eye gestures stop selecting while another screen reads the eyes
+        default boolean isCalibratedInSession() { return false; }
         void finishTypingTest();
         void clearText(); // empty the text box of every gaze text-entry mode
         void onCallerMessage(String message); // a caregiver's reply from a Bolna call, shown as context

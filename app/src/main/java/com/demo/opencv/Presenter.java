@@ -11,6 +11,7 @@ import com.demo.opencv.other.AudioManager;
 import com.demo.opencv.metrics.TypingTest;
 import com.demo.opencv.other.ClinicalData;
 import com.demo.opencv.personal.PersonalLexicon;
+import com.demo.opencv.textEntry.HinglishDetector;
 import com.demo.opencv.textEntry.KeyboardData;
 import com.demo.opencv.textEntry.KeyboardManager;
 import com.demo.opencv.textEntry.QuickChatManager;
@@ -34,6 +35,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public String mode = ""; // Home, Calibration, Text, Dev, Clinician, QuickChat
     boolean recording = false;
     private volatile boolean gazeInputPaused = false;
+    private volatile boolean calibratedInSession = false;
     private final ContractInterface.View mainView; // creating object of View Interface
     private final ContractInterface.Model model; // creating object of Model Interface
     private final KeyboardManager keyboardManager = new KeyboardManager();
@@ -86,7 +88,6 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         this.mContext = mContext;
         this.applicationContext = applicationContext;
         userDataManager = (UserDataManager) applicationContext;
-        //userDataManager.setTextEntryContext("¿Qué te gustaría comer?");
 
         model.initialize(mContext, applicationContext); // MVP model initialization
 
@@ -126,6 +127,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         long now = System.currentTimeMillis();
 
         if (calibrationState == -1) { // begin calibration
+            calibratedInSession = false;
             audioManager.speakText(calibrationMessages[0]);
             appliveData.calibrationInstruction = calibrationMessages[0];
             calibrationState = 0;
@@ -136,6 +138,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
             lastCalibrationPromptMs = now;
 
         } else if (calibrationState == userDataManager.calibrationTemplateNum) { // restart calibration
+            calibratedInSession = false;
             appliveData.calibrationInstruction = "EYE CALIBRATION";
             calibrationState = -1;
             calibrationGate.clearReference();
@@ -163,6 +166,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
 
                     if (calibrationState >= userDataManager.calibrationTemplateNum) { // finished calibration
                         model.updateCalibrationTemplates();
+                        calibratedInSession = true;
                         appliveData.calibrationInstruction = "CALIBRATION FINISHED!";
                         Log.d("CalibrationInterface", "Finished calibration");
                     } else if (calibrationState < calibrationMessages.length) { // continue
@@ -370,13 +374,25 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public void setFaceRoiDetection(boolean enabled) { model.setFaceRoiDetection(enabled); }
 
     @Override
-    public void speakCaregiverMessage(String text) { audioManager.speakText(text); }
+    public void speakCaregiverMessage(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        String voice = HinglishDetector.get(mContext).detectText(text, HinglishDetector.HINGLISH);
+        audioManager.speakText(text, voice);
+    }
 
     @Override
-    public void speakPatientText(String text) { audioManager.speakText(text, userDataManager.getLanguage()); }
+    public void speakPatientText(String text) {
+        if (text == null || text.trim().isEmpty()) return;
+        String preferred = userDataManager != null ? userDataManager.getLanguage() : HinglishDetector.ENGLISH;
+        String voice = HinglishDetector.get(mContext).resolveText(preferred, text, HinglishDetector.HINGLISH);
+        audioManager.speakText(text, voice);
+    }
 
     @Override
     public void setGazeInputPaused(boolean paused) { gazeInputPaused = paused; }
+
+    @Override
+    public boolean isCalibratedInSession() { return calibratedInSession; }
 
     @Override
     public void onCallerMessage(String message) { // the reply joins the context, so its answer words are offered
@@ -390,6 +406,9 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
 
     @Override
     public void clearText() {
+        if (userDataManager != null) {
+            userDataManager.setTextEntryContext("");
+        }
         keyboardManager.reset();
         textEntryManager.clearText();
     }
@@ -407,13 +426,11 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public void onFrame(Mat rgbMat) {
         presenterBusy = true;
         prevMat = rgbMat;
-       // Log.d("MVPPresenter", "Frame loaded");
         DetectionOutput detectionOutput = model.classifyGaze(rgbMat); // get detection output from model
         if (detectionOutput != null) { // the call tone suggestion, from the same ML Kit pass (no extra model)
             FacialToneEstimator.shared.update(detectionOutput.faceDetected, detectionOutput.smilingProbability,
                     detectionOutput.browEyeRatio, System.currentTimeMillis());
         }
-     //   Log.d("MVPPresenter", "Frame processed");
 
         if (detectionOutput != null && detectionOutput.leftNIC != null) {
             clinicalData.addNICPoint((float) detectionOutput.leftNIC.x, (float) detectionOutput.leftNIC.y);
@@ -423,8 +440,10 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
             autoCaptureCalibration(detectionOutput);
         }
 
-        if (!gazeInputPaused && detectionOutput != null && detectionOutput.AnalyzedData != null) { // when the input is valid
-            if (Objects.equals(mode, "Text") || Objects.equals(mode, "Dev") || Objects.equals(mode, "QuickChat")) { // not calibrating or in clinician mode, process the input
+        // Only fire automatic camera eye-gaze selections after the user has calibrated in the current session,
+        // preventing uncalibrated camera noise from typing random letters or switching modes on its own.
+        if (calibratedInSession && !gazeInputPaused && detectionOutput != null && detectionOutput.AnalyzedData != null) {
+            if (Objects.equals(mode, "Text") || Objects.equals(mode, "Dev") || Objects.equals(mode, "QuickChat")) {
                 int gazeType = detectionOutput.gestureOutput;
 
                 if (gazeType != 0) { // gaze input is meaningful

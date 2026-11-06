@@ -12,8 +12,9 @@ object ContextVocabulary {
     // Most specific first: "where does it hurt" is about pain, not a place; "want" alone only means a need.
     private val TOPICS = listOf(
         Topic( // food
-            setOf("eat", "eating", "food", "hungry", "breakfast", "lunch", "dinner", "meal", "snack", "khana", "khane",
-                "khaana", "khaane", "khaoge", "khaogi", "khayenge", "khaenge", "nashta", "bhookh", "bhook", "bhuk"),
+            setOf("eat", "eating", "ate", "eaten", "food", "hungry", "breakfast", "lunch", "dinner", "meal", "snack", "khana", "khane",
+                "khaana", "khaane", "khaya", "khayi", "khaye", "khao", "kha", "khaoge", "khaogi", "khayenge", "khaenge", "nashta",
+                "bhookh", "bhook", "bhuk", "chawal", "roti", "dal", "sabzi", "dahi", "paratha", "khichdi"),
             emptyList(),
             listOf("rice", "roti", "dal", "soup", "bread", "egg", "chicken", "curry", "fruit", "banana", "apple", "idli",
                 "dosa", "khichdi", "curd", "paratha", "sandwich", "biscuit", "salad", "noodles", "fish", "vegetables",
@@ -22,12 +23,19 @@ object ContextVocabulary {
                 "raita", "aloo", "nashta")
         ),
         Topic( // drink
-            setOf("drink", "drinking", "thirsty", "juice", "beverage", "tea", "coffee", "chai", "peena", "peene", "pina",
-                "piyoge", "piyogi", "piyenge", "pyaas", "pyas"),
+            setOf("drink", "drinking", "drank", "thirsty", "juice", "beverage", "tea", "coffee", "chai", "peena", "peene", "pina",
+                "piya", "peeya", "piyi", "piye", "pio", "piyo", "piyoge", "piyogi", "piyenge", "pyaas", "pyas", "paani", "pani",
+                "doodh", "milk", "water"),
             emptyList(),
             listOf("water", "tea", "coffee", "milk", "juice", "soup", "lassi", "buttermilk", "coconut", "lemonade", "cold",
                 "hot", "warm"),
             listOf("paani", "chai", "doodh", "nimbu", "chaas", "sharbat", "garam", "thanda")
+        ),
+        Topic( // medicine
+            setOf("medicine", "medicines", "pill", "pills", "tablet", "tablets", "dose", "dawa", "dawai", "dawayi", "goli", "syrup"),
+            emptyList(),
+            listOf("medicine", "water", "yes", "no", "now", "later", "morning", "night", "pain", "doctor"),
+            listOf("dawai", "goli", "paani", "haan", "nahi", "abhi", "baad", "subah", "raat", "dard", "theek")
         ),
         Topic( // pain
             setOf("hurt", "hurts", "hurting", "pain", "painful", "ache", "aching", "sore", "injury", "itching", "dard",

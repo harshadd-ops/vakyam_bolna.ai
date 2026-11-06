@@ -253,9 +253,9 @@ class GemmaManager {
             return
         }
 
-        if (llmDeferred) {
+        if (llmDeferred && LOCAL_LLM_ENABLED) {
             Log.i(TAG, "Thermal POWER_SAVER: skipping Gemma, using fallback sentence")
-            sendMessage(fallbackSentence(kw, lang))
+            sendMessage(fallbackSentence(kw, lang, ctx))
             return
         }
 
@@ -275,7 +275,7 @@ class GemmaManager {
                             expandWithGemini(geminiKey, kw, ctx, lang)
                         } else {
                             Log.w(TAG, "Gemma engine unavailable, using fallback sentence")
-                            val fallback = fallbackSentence(kw, lang)
+                            val fallback = fallbackSentence(kw, lang, ctx)
                             sendMessage(fallback)
                             return@launch
                         }
@@ -283,23 +283,23 @@ class GemmaManager {
                 }
                 Log.i(TIMING_TAG, "lang=$lang ms=${System.currentTimeMillis() - startMs} keywords=\"$kw\" -> \"$generated\"")
                 val finalSentence = when {
-                    generated.isBlank() -> fallbackSentence(kw, lang)
+                    generated.isBlank() -> fallbackSentence(kw, lang, ctx)
                     // The screen and keyboard are English letters only, so a Devanagari reply is never shown
                     hasDevanagari(generated) -> {
                         Log.w(TAG, "Gemma returned Devanagari, using fallback: $generated")
-                        fallbackSentence(kw, lang)
+                        fallbackSentence(kw, lang, ctx)
                     }
                     // The patient must never speak a bare word, so an echo of the keywords is expanded instead
                     isBareKeyword(generated, kw) -> {
                         Log.w(TAG, "Gemma echoed the keywords, using fallback: $generated")
-                        fallbackSentence(kw, lang)
+                        fallbackSentence(kw, lang, ctx)
                     }
                     else -> generated
                 }
                 sendMessage(finalSentence)
             } catch (e: Throwable) {
                 Log.e(TAG, "Error generating sentence with Gemma: ${e.message}", e)
-                sendMessage(fallbackSentence(kw, lang))
+                sendMessage(fallbackSentence(kw, lang, ctx))
             }
         }
     }
@@ -323,9 +323,18 @@ class GemmaManager {
             systemPrompt = systemPrompt,
             examples = examples,
             userTurn = buildUserTurn(keywords, context),
-            maxOutputTokens = outputTokenBudget(language)
+            maxOutputTokens = maxOf(outputTokenBudget(language), 48)
         )
-        return cleanSentence(requestGeminiGenerateContent(apiKey, payload))
+        val primary = cleanSentence(requestGeminiGenerateContent(apiKey, payload, GEMINI_MODEL))
+        if (primary.isNotBlank()) return primary
+        val fallbackPayload = buildGeminiRequestPayload(
+            systemPrompt = systemPrompt,
+            examples = examples,
+            userTurn = buildUserTurn(keywords, context),
+            maxOutputTokens = maxOf(outputTokenBudget(language), 48),
+            model = GEMINI_FALLBACK_MODEL
+        )
+        return cleanSentence(requestGeminiGenerateContent(apiKey, fallbackPayload, GEMINI_FALLBACK_MODEL))
     }
 
     private suspend fun expandWithGemma(
@@ -375,7 +384,7 @@ class GemmaManager {
     fun generateContextWords(context: String?, language: String?) {
         val ctx = context?.trim().orEmpty()
         if (ctx.isEmpty()) return
-        if (llmDeferred) {
+        if (llmDeferred && LOCAL_LLM_ENABLED) {
             Log.i(TAG, "Thermal POWER_SAVER: skipping Gemma context words")
             return
         }
@@ -433,7 +442,7 @@ class GemmaManager {
      */
     fun checkYesNoQuestion(question: String?, callback: YesNoCallback) {
         val q = question?.trim().orEmpty()
-        if (q.isEmpty() || llmDeferred) {
+        if (q.isEmpty() || (llmDeferred && LOCAL_LLM_ENABLED)) {
             callback.onResult(false)
             return
         }
@@ -650,7 +659,7 @@ class GemmaManager {
         }
 
         // Caregivers often ask in Hinglish whatever the patient types in, so both prompts must read it by meaning.
-        private const val HINGLISH_CONTEXT_NOTE = "The Context is what the caregiver just said; it may be in English or in Hinglish (Hindi written in English letters). Understand its meaning before answering, e.g. \"aapko khane me kya chahiye\" means \"what do you want to eat\" and \"dard kahan ho raha hai\" means \"where does it hurt\"."
+        private const val HINGLISH_CONTEXT_NOTE = "The Context is what the caregiver just said; it may be in English or in Hinglish (Hindi written in English letters). Understand its meaning and tense before answering, e.g. \"aapko khane me kya chahiye\" means \"what do you want to eat\", \"khana kya khaya\" means \"what did you eat\" (answer in past tense like \"Maine chawal khaya hai.\"), and \"dard kahan ho raha hai\" means \"where does it hurt\"."
         private const val EXPAND_RULE_ENGLISH = "CRITICAL: Always expand the keywords into a complete, natural, first-person sentence (e.g., 'I want water, please.'). NEVER output only the raw keyword or a single word."
         private const val EXPAND_RULE_HINGLISH = "CRITICAL: Always expand the keywords into a complete, natural, first-person sentence (e.g., 'Mujhe paani chahiye.'). NEVER output only the raw keyword or a single word."
 
@@ -808,13 +817,38 @@ class GemmaManager {
             "thakan" to "Mujhe thakan ho rahi hai."
         )
 
-        fun fallbackSentence(keywords: String, language: String? = null): String {
+        @JvmStatic
+        @JvmOverloads
+        fun fallbackSentence(keywords: String, language: String? = null, context: String? = null): String {
             val clean = keywords.trim().trim(',', '.', ';')
             val lang = language ?: defaultInstance?.activeLanguage ?: "English"
             if (clean.isEmpty()) {
                 return if (lang == "Hinglish") "Haan." else "Yes."
             }
+            val ctxTokens = context.orEmpty().lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }.toSet()
             val capitalized = clean.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
+            if (ctxTokens.isNotEmpty()) {
+                val joinedWords = clean.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.joinToString(" aur ")
+                val joinedEn = clean.split(Regex("[\\s,]+")).filter { it.isNotEmpty() }.joinToString(" and ")
+                if (ctxTokens.any { it in setOf("khaya", "khayi", "khaye", "ate", "eaten") }) {
+                    return if (lang == "Hinglish") "Maine $joinedWords khaya hai." else "I ate $joinedEn."
+                }
+                if (ctxTokens.any { it in setOf("piya", "peeya", "piyi", "drank") }) {
+                    return if (lang == "Hinglish") "Maine $joinedWords piya hai." else "I drank $joinedEn."
+                }
+                if (ctxTokens.any { it in setOf("dard", "takleef", "taklif", "hurt", "hurts", "pain") } &&
+                    clean.lowercase() !in setOf("dard", "pain", "haan", "nahi", "yes", "no")
+                ) {
+                    return if (lang == "Hinglish") "Mere $joinedWords mein dard ho raha hai." else "My $joinedEn is hurting."
+                }
+                if (ctxTokens.any { it in setOf("jaana", "jana", "jaoge", "kahan", "where") } &&
+                    clean.lowercase() !in setOf("haan", "nahi", "yes", "no")
+                ) {
+                    return if (lang == "Hinglish") "Mujhe $joinedWords jaana hai." else "I want to go to $joinedEn."
+                }
+            }
+
             // Phrases, punctuation and non-Latin input are kept as the user wrote them
             if (!SINGLE_KEYWORD.matches(clean)) return "$capitalized."
 

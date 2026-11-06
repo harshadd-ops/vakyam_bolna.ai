@@ -191,11 +191,13 @@ class BolnaLiveBridge(
             }
             turn.lastActivityAtMs = clock()
             if (turn.status == STATUS_ANSWERED && !turn.patientReply.isNullOrBlank()) {
+                val reply = turn.patientReply!!
                 return linkedMapOf(
                     "status" to STATUS_ANSWERED,
                     "turn_id" to turn.turnId,
                     "question" to turn.question,
-                    "patient_reply" to turn.patientReply!!,
+                    "patient_reply" to reply,
+                    "instruction" to "Speak this patient reply aloud in plain spoken words WITHOUT any quotation marks or markdown: $reply Then ask the caller if they have another question, and DO NOT hang up the call.",
                 )
             }
             turn.status = STATUS_STILL_TYPING
@@ -227,7 +229,15 @@ class BolnaLiveBridge(
      * Never accepts `"Generating..."` or blank strings.
      */
     fun completeTurn(patientReply: String?): Boolean {
-        val clean = patientReply?.trim().orEmpty()
+        val clean = patientReply
+            ?.replace("\"", "")
+            ?.replace("'", "")
+            ?.replace("“", "")
+            ?.replace("”", "")
+            ?.replace("`", "")
+            ?.replace("*", "")
+            ?.trim()
+            .orEmpty()
         if (clean.isEmpty() || clean.equals(GENERATING, ignoreCase = true)) return false
         val completedTurn = synchronized(lock) {
             val turn = currentTurn ?: return false

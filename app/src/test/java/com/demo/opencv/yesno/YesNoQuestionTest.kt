@@ -1,5 +1,6 @@
 package com.demo.opencv.yesno
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,6 +42,7 @@ class YesNoQuestionTest {
         "dard ho raha hai kya",
         "aapko bhook lagi hai na",
         "Kya aap theek hain?",
+        "khana khaya kya",
     )
 
     @Test
@@ -48,6 +50,7 @@ class YesNoQuestionTest {
         "kya chahiye aapko",
         "kya hua",
         "aap kya khana chahte ho",
+        "khana kya khaya",
         "aapko kahan dard hai",
         "kya aap chai ya coffee lenge",
         "kaun aaya hai kya",
@@ -69,8 +72,10 @@ class YesNoQuestionTest {
 
     @Test
     fun isLiveYesNoRejectsMisclassifiedOpenQuestionsAndChoices() {
-        // Even if the LLM misclassifies question_type as "yes_no", open questions or choices must be treated as OPEN
+        // Even if the LLM misclassifies question_type as "yes_no", open questions, choices, or 1-word fragments must be rejected
         assertFalse(YesNoQuestion.isLiveYesNo("aapko khane me kya chahiye?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("khana kya khaya?", "yes_no"))
+        assertFalse(YesNoQuestion.isLiveYesNo("Dard?", "yes_no"))
         assertFalse(YesNoQuestion.isLiveYesNo("What do you want to eat?", "yes_no"))
         assertFalse(YesNoQuestion.isLiveYesNo("dard kahan ho raha hai?", "yes_no"))
         assertFalse(YesNoQuestion.isLiveYesNo("Do you want tea or coffee?", "yes_no"))
@@ -80,5 +85,15 @@ class YesNoQuestionTest {
         assertTrue(YesNoQuestion.isLiveYesNo("thanda paani peena hai?", "yes_no"))
         assertTrue(YesNoQuestion.isLiveYesNo("AC band kar doon?", "yes_no"))
         assertTrue(YesNoQuestion.isLiveYesNo("Do you want some water?", "open"))
+    }
+
+    @Test
+    fun buildContextualReplyReturnsCompleteSentencesForYesNoQuestions() {
+        assertEquals("Haan, maine khana kha liya hai.", YesNoQuestion.buildContextualReply("Khana khaya kya?", true))
+        assertEquals("Nahi, maine abhi khana nahi khaya hai.", YesNoQuestion.buildContextualReply("Khana khaya kya?", false))
+        assertEquals("Haan, maine dawai le li hai.", YesNoQuestion.buildContextualReply("Dawai le li kya?", true))
+        assertEquals("Haan, mujhe dard ho raha hai.", YesNoQuestion.buildContextualReply("Kya aapko dard ho raha hai?", true))
+        assertEquals("Nahi, mujhe dard nahi ho raha hai.", YesNoQuestion.buildContextualReply("Kya aapko dard ho raha hai?", false))
+        assertEquals("Yes, I would like some water, please.", YesNoQuestion.buildContextualReply("Do you want some water?", true))
     }
 }

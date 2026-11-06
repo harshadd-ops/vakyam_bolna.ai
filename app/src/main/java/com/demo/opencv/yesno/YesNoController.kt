@@ -109,7 +109,13 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         Log.i(TAG, "answered $answer by $source")
         main.removeCallbacks(noAnswerTask)
         overlay.showResult(answer)
-        presenter.speakPatientText(activity.getString(if (answer == Answer.YES) R.string.YesNo_Yes else R.string.YesNo_No))
+        val sosConfirm = activity.getString(R.string.Bolna_SosConfirm)
+        val spokenText = if (currentQuestion.isNotBlank() && currentQuestion != sosConfirm) {
+            YesNoQuestion.buildContextualReply(currentQuestion, answer == Answer.YES)
+        } else {
+            activity.getString(if (answer == Answer.YES) R.string.YesNo_Yes else R.string.YesNo_No)
+        }
+        presenter.speakPatientText(spokenText)
         val listener = onAnswer
         onAnswer = null
         try {

@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.core.content.ContextCompat;
@@ -63,6 +65,12 @@ public class TextEntryManager {
     FacialTone faceToneAtFinish = FacialTone.CALM; // what the face showed when the Finish screen opened
     FacialTone chosenTone = null; // set once the user changes the tone with Look Up
     SosRequester sosRequester; // asks the app to confirm an SOS (Look Left-Up on the Finish screen)
+    private Handler liveAutoUtterHandler;
+    private final Runnable liveAutoUtterRunnable = () -> {
+        if (mContext != null && BolnaManager.getInstance().hasPendingLiveTurn() && !current.Words.isEmpty()) {
+            utterText();
+        }
+    };
 
     String NoMatchString = "No match";
     String NextPageString = "Next page";
@@ -85,7 +93,30 @@ public class TextEntryManager {
             }
             updateDisplays();
             notifyDisplayUpdate();
+            if (mContext != null && BolnaManager.getInstance().hasPendingLiveTurn() && !current.Words.isEmpty()
+                    && sentence != null && !sentence.trim().isEmpty() && !GENERATING.equals(sentence.trim())) {
+                scheduleLiveAutoUtter(1600L);
+            }
         });
+    }
+
+    private void scheduleLiveAutoUtter(long delayMs) {
+        if (mContext == null || !BolnaManager.getInstance().hasPendingLiveTurn() || current.Words.isEmpty()) return;
+        try {
+            if (liveAutoUtterHandler == null) {
+                liveAutoUtterHandler = new Handler(Looper.getMainLooper());
+            }
+            liveAutoUtterHandler.removeCallbacks(liveAutoUtterRunnable);
+            liveAutoUtterHandler.postDelayed(liveAutoUtterRunnable, delayMs);
+        } catch (Throwable ignored) {}
+    }
+
+    private void cancelLiveAutoUtter() {
+        try {
+            if (liveAutoUtterHandler != null) {
+                liveAutoUtterHandler.removeCallbacks(liveAutoUtterRunnable);
+            }
+        } catch (Throwable ignored) {}
     }
 
     public void setDisplayUpdateListener(DisplayUpdateListener listener) {
@@ -127,7 +158,7 @@ public class TextEntryManager {
         }
 
         audioManager.initialize(mContext);
-        current.Sentence = "All ALS patients should have a voice in the digital world.";
+        current.Sentence = "";
         if (mContext != null) {
             LocalBroadcastManager.getInstance(mContext).registerReceiver(mMessageReceiver, new IntentFilter("textGenerationEvent"));
             if (BuildConfig.DEBUG) {
@@ -191,12 +222,19 @@ public class TextEntryManager {
 
     void WordMode(int selection) { // when the user is typing words
         switch (selection) {
-            case 0 -> openFinished(); // open finished page
-            case 1 -> {selectWord(2); nextWordPrediction(NWPWords); sentencePrediction(); }
+            case 0 -> {
+                if (mContext != null && BolnaManager.getInstance().hasPendingLiveTurn() && !current.Words.isEmpty()) {
+                    cancelLiveAutoUtter();
+                    utterText();
+                } else {
+                    openFinished(); // open finished page
+                }
+            }
+            case 1 -> {selectWord(2); nextWordPrediction(NWPWords); sentencePrediction(); scheduleLiveAutoUtter(2800L); }
             case 2 -> nextPage();
             case 3 -> {mode = 1; currentPage = 1;}
-            case 4 -> {selectWord(0); nextWordPrediction(NWPWords); sentencePrediction(); }
-            case 5 -> {selectWord(1); nextWordPrediction(NWPWords); sentencePrediction(); }
+            case 4 -> {selectWord(0); nextWordPrediction(NWPWords); sentencePrediction(); scheduleLiveAutoUtter(2800L); }
+            case 5 -> {selectWord(1); nextWordPrediction(NWPWords); sentencePrediction(); scheduleLiveAutoUtter(2800L); }
         }
     }
 
@@ -394,7 +432,7 @@ public class TextEntryManager {
     void contextWordPrediction(boolean contextChanged) {
         if (contextChanged) llmContextWords = new ArrayList<>();
         String contextLanguage = activeHinglishDetector().resolve(language, current.Words, context, lastSpokenLanguage);
-        contextTopicWords = ContextVocabulary.wordsFor(context, HinglishDetector.HINGLISH.equals(contextLanguage));
+        contextTopicWords = new ArrayList<>(ContextVocabulary.wordsFor(context, HinglishDetector.HINGLISH.equals(contextLanguage)));
         applyContextWords();
         applyContextWordsToIdleKeyboard();
         if (context.isEmpty()) {
@@ -458,6 +496,10 @@ public class TextEntryManager {
             synchronized (sentenceLock) {
                 current.Sentence = content;
                 sentenceLock.notifyAll();
+            }
+            if (mContext != null && BolnaManager.getInstance().hasPendingLiveTurn() && !current.Words.isEmpty()
+                    && content != null && !content.trim().isEmpty() && !GENERATING.equals(content.trim())) {
+                scheduleLiveAutoUtter(1600L);
             }
         } else if (Objects.equals(tag, "NWP")) { // next word prediction: NWP
             wordPredictions.clear();
@@ -555,7 +597,7 @@ public class TextEntryManager {
             String resolved = current.Sentence;
             if (resolved == null || resolved.trim().isEmpty() || GENERATING.equals(resolved.trim())) {
                 String fallbackLang = activeHinglishDetector().resolve(language, current.Words, context, lastSpokenLanguage);
-                resolved = GemmaManager.Companion.fallbackSentence(current.getWords(), fallbackLang);
+                resolved = GemmaManager.Companion.fallbackSentence(current.getWords(), fallbackLang, context);
                 current.Sentence = resolved;
             }
             return resolved;
@@ -563,6 +605,7 @@ public class TextEntryManager {
     }
 
     void utterText() {
+        cancelLiveAutoUtter();
         long waitMs = (mContext != null) ? sentenceResolveTimeoutMs : Math.min(sentenceResolveTimeoutMs, 200L);
         String text = resolveFinalSentence(waitMs);
         updateDisplays();
@@ -577,12 +620,14 @@ public class TextEntryManager {
     }
 
     void callViaBolna() {
+        cancelLiveAutoUtter();
         long waitMs = (mContext != null) ? sentenceResolveTimeoutMs : Math.min(sentenceResolveTimeoutMs, 200L);
         String text = resolveFinalSentence(waitMs);
         updateDisplays();
         String rawKeywords = current.getWords();
         learnUtterance(text);
         if (BolnaManager.getInstance().hasPendingLiveTurn() && BolnaManager.getInstance().completeLiveTurn(text)) {
+            speak(text);
             keyboardData.finished = false;
             updateDisplays();
             notifyDisplayUpdate();
@@ -617,14 +662,20 @@ public class TextEntryManager {
     }
 
     public void clearText() {
+        cancelLiveAutoUtter();
         current.clearAll();
-        wordPredictions.clear();
+        wordPredictions = new ArrayList<>();
+        contextTopicWords = new ArrayList<>();
+        llmContextWords = new ArrayList<>();
+        llmWordsRequestedFor = "";
+        context = "";
         keyboardData.finished = false;
         chosenTone = null;
         mode = 1;
         currentPage = 1;
-        applyContextWordsToIdleKeyboard();
+        blurryInput.setContextWords(new ArrayList<>());
         updateDisplays();
+        notifyDisplayUpdate();
     }
 
     public void finishTypingTest() {
@@ -646,6 +697,7 @@ public class TextEntryManager {
     }
 
     public void onDestroy() {
+        cancelLiveAutoUtter();
         if (mContext != null && mMessageReceiver != null) {
             try {
                 LocalBroadcastManager.getInstance(mContext).unregisterReceiver(mMessageReceiver);

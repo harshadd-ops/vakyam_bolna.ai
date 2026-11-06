@@ -357,7 +357,7 @@ public class MainActivity extends AppCompatActivity
             SensorHealthController sensors = sensorController;
             if (sensors != null) sensors.onEyeSample(faceVisible, eyesClosed);
             YesNoController ask = yesNo;
-            if (ask != null) ask.onGesture(detection.gestureOutput);
+            if (ask != null && presenter.isCalibratedInSession()) ask.onGesture(detection.gestureOutput);
         }
         Runnable myRunnable = () -> viewModel.selectItem(appLiveData);
         mainHandler.post(myRunnable);
@@ -732,42 +732,42 @@ public class MainActivity extends AppCompatActivity
         String liveQuestion = update.getLiveQuestionForPatient();
         if (liveQuestion != null && !liveQuestion.trim().isEmpty()) {
             String q = liveQuestion.trim();
-            presenter.clearText();
-            presenter.onCallerMessage(q);
-            if (YesNoQuestion.isLiveYesNo(q, update.getLiveQuestionType())) {
-                if (yesNo != null) {
-                    yesNo.open(q, answer ->
-                            BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
-                }
-            } else {
-                if (yesNo != null && yesNo.isOpen()) {
-                    yesNo.close();
-                }
-                if (!Objects.equals(presenter.getMode(), "Text")) {
-                    openTextEntry();
-                }
-                if (!YesNoQuestion.hasOpenQuestionWordOrChoice(q)) {
-                    GemmaManager.getInstance().checkYesNoQuestion(q, isYesNo -> {
-                        if (!isYesNo) return;
-                        runOnUiThread(() -> {
-                            if (isFinishing() || isDestroyed() || yesNo == null) return;
-                            if (BolnaManager.getInstance().hasPendingLiveTurn()) {
-                                yesNo.open(q, answer ->
-                                        BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
-                            }
-                        });
-                    });
-                }
+            if (!Objects.equals(presenter.getMode(), "Text")) {
+                openTextEntry();
             }
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                presenter.clearText();
+                presenter.onCallerMessage(q);
+                presenter.speakCaregiverMessage(q);
+                if (YesNoQuestion.isLiveYesNo(q, update.getLiveQuestionType())) {
+                    if (yesNo != null) {
+                        yesNo.open(q, answer ->
+                                BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
+                    }
+                } else {
+                    if (yesNo != null && yesNo.isOpen()) {
+                        yesNo.close();
+                    }
+                    if (!YesNoQuestion.hasOpenQuestionWordOrChoice(q)) {
+                        GemmaManager.getInstance().checkYesNoQuestion(q, isYesNo -> {
+                            if (!isYesNo) return;
+                            runOnUiThread(() -> {
+                                if (isFinishing() || isDestroyed() || yesNo == null) return;
+                                if (BolnaManager.getInstance().hasPendingLiveTurn()) {
+                                    yesNo.open(q, answer ->
+                                            BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
+                                }
+                            });
+                        });
+                    }
+                }
+            });
             return;
         }
 
         if (!update.getFinished()) return;
 
-        String reply = update.getReply();
-        if (reply != null && !reply.trim().isEmpty()) {
-            presenter.onCallerMessage(reply);
-        }
         String question = update.getQuestionForPatient();
         if (question != null && yesNo != null) {
             String number = update.getAnswerBackNumber();

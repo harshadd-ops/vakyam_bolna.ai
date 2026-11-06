@@ -238,7 +238,7 @@ class BolnaManager internal constructor(
 
     @JvmOverloads
     fun completeLiveTurnYesNo(question: String, yes: Boolean, callback: CallCallback? = null): Boolean {
-        val reply = if (yes) "Yes" else "No"
+        val reply = com.demo.opencv.yesno.YesNoQuestion.buildContextualReply(question, yes)
         return completeLiveTurn(reply, callback)
     }
 
@@ -554,9 +554,10 @@ class BolnaManager internal constructor(
             }
             val phase = phaseFor(e.status)
             if (phase == Phase.WRAPPING_UP) {
-                liveBridge.clearStaleTurn()
-                if (disconnectedAt == 0L) disconnectedAt = clock()
-                else if (clock() - disconnectedAt > MAX_WRAP_UP_MS) return e // extractions are late; use what we have
+                if (disconnectedAt == 0L) {
+                    disconnectedAt = clock()
+                    liveBridge.clearStaleTurn()
+                } else if (clock() - disconnectedAt > MAX_WRAP_UP_MS) return e // extractions are late; use what we have
             }
             if (phase != lastPhase) {
                 lastPhase = phase
