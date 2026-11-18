@@ -238,14 +238,12 @@ public class TextEntryManager {
         }
     }
 
-    // Finish screen: Left speaks in the room (offline), Right calls the caregiver through Bolna, Up changes the
-    // call's tone, Left-Up asks for an SOS (confirmed on the Yes/No screen), Right-Up goes back to typing.
+    // Finish screen: Left speaks in the room, or replies on a live call; Left-Up asks for an SOS (confirmed on the
+    // Yes/No screen); Right-Up goes back to typing. Talk is for someone in the room, so it places no calls.
     // Closing the eyes does nothing here: a long closure is how a tired patient rests.
     void finishedMode(int selection) { // when the user finished text entry
         switch (selection) {
-            case 0 -> chosenTone = callTone().next(); // look up: Warm -> Calm -> Urgent
             case 1 -> utterText(); // speak text
-            case 2 -> callViaBolna(); // call remote caregiver via Bolna
             case 4 -> requestSos(); // look left-up: SOS, after a yes on the confirmation screen
             case 5 -> keyboardData.finished = false; // return to typing
             default -> {} // other inputs are safe no-ops
@@ -617,25 +615,6 @@ public class TextEntryManager {
             notifyDisplayUpdate();
         }
         TypingTest.onSpoken(text, LLMEnabled ? TypingTest.MODE_GAZE_LLM : TypingTest.MODE_GAZE_AMBIGUOUS);
-    }
-
-    void callViaBolna() {
-        cancelLiveAutoUtter();
-        long waitMs = (mContext != null) ? sentenceResolveTimeoutMs : Math.min(sentenceResolveTimeoutMs, 200L);
-        String text = resolveFinalSentence(waitMs);
-        updateDisplays();
-        String rawKeywords = current.getWords();
-        learnUtterance(text);
-        if (BolnaManager.getInstance().hasPendingLiveTurn() && BolnaManager.getInstance().completeLiveTurn(text)) {
-            speak(text);
-            keyboardData.finished = false;
-            updateDisplays();
-            notifyDisplayUpdate();
-            return;
-        }
-        if (mContext != null) {
-            BolnaManager.getInstance().triggerOutboundCall(mContext, text, rawKeywords, language, null, callTone());
-        }
     }
 
     // The voice follows the sentence: Hinglish is spoken by the Hindi voice even with Language = English.

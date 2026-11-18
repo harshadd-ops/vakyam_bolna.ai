@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/callEndTarget"
+    style="@style/Vk.HomeCard"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/vk_call_end_h"
+    android:contentDescription="@string/Call_EndHint"
+    android:gravity="center"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/vk_space_l"
+    android:paddingEnd="@dimen/vk_space_l">
+
+    <ImageView
+        style="@style/Vk.Badge"
+        android:src="@drawable/ic_gaze_up" />
+
+    <TextView
+        android:id="@+id/callEndLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/vk_space_m"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:text="@string/Call_EndHint"
+        android:textColor="@color/vk_ink"
+        android:textSize="20sp" />
+</LinearLayout>

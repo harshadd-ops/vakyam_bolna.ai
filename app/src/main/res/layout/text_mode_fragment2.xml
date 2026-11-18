@@ -8,7 +8,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas">
+    android:background="@android:color/transparent">
 
     <!-- Column skeleton -->
     <Space
@@ -209,7 +209,7 @@
         style="@style/Vk.PillTile"
         android:layout_height="60dp"
         android:layout_marginEnd="@dimen/vk_half_gutter"
-        android:background="@drawable/gaze_option_bg_2"
+        android:background="@drawable/bg_home_aim"
         app:layout_constraintEnd_toStartOf="@id/upGazeText2"
         app:layout_constraintStart_toStartOf="@id/centerColumn"
         app:layout_constraintTop_toTopOf="@id/centerColumn"
@@ -220,7 +220,7 @@
         style="@style/Vk.PillTile"
         android:layout_height="60dp"
         android:layout_marginStart="@dimen/vk_half_gutter"
-        android:background="@drawable/gaze_option_bg_2"
+        android:background="@drawable/bg_home_aim"
         app:layout_constraintEnd_toEndOf="@id/centerColumn"
         app:layout_constraintStart_toEndOf="@id/closedGazeText2"
         app:layout_constraintTop_toTopOf="@id/centerColumn"
@@ -253,7 +253,7 @@
         android:layout_marginTop="@dimen/vk_space_s"
         android:layout_marginBottom="@dimen/vk_space_xs"
         android:background="@drawable/text_rounded_dark"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/inter_medium"
         android:gravity="center_vertical|start"
         android:paddingStart="@dimen/vk_space_m"
         android:paddingEnd="@dimen/vk_space_m"
@@ -315,7 +315,7 @@
         android:layout_marginBottom="@dimen/vk_space_s"
         android:background="@drawable/text_rounded_green"
         android:ellipsize="end"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/inter_medium"
         android:gravity="center"
         android:hint="@string/TextEntry_HintSentence"
         android:textSize="@dimen/vk_text_phrase"
@@ -348,7 +348,7 @@
         android:layout_height="0dp"
         android:layout_marginTop="@dimen/vk_space_xl"
         android:background="@drawable/bg_card"
-        android:fontFamily="sans-serif-medium"
+        android:fontFamily="@font/inter_medium"
         android:gravity="center"
         android:lineSpacingMultiplier="1.15"
         android:paddingStart="@dimen/vk_space_xl"
@@ -382,23 +382,9 @@
         android:translationZ="22dp"
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/callBolnaButton"
+        app:layout_constraintEnd_toStartOf="@id/backButton"
         app:layout_constraintStart_toStartOf="@id/finishBox"
         app:layout_constraintTop_toBottomOf="@id/finishSosChip" />
-
-    <TextView
-        android:id="@+id/callBolnaButton"
-        style="@style/Vk.PillTile"
-        android:layout_height="68dp"
-        android:layout_marginStart="@dimen/vk_half_gutter"
-        android:layout_marginEnd="@dimen/vk_half_gutter"
-        android:text="@string/TextEntry_CallBolna"
-        android:translationZ="22dp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@id/speakButton"
-        app:layout_constraintEnd_toStartOf="@id/backButton"
-        app:layout_constraintStart_toEndOf="@id/speakButton"
-        app:layout_constraintTop_toTopOf="@id/speakButton" />
 
     <TextView
         android:id="@+id/backButton"
@@ -411,7 +397,7 @@
         android:visibility="invisible"
         app:layout_constraintBottom_toBottomOf="@id/speakButton"
         app:layout_constraintEnd_toEndOf="@id/finishBox"
-        app:layout_constraintStart_toEndOf="@id/callBolnaButton"
+        app:layout_constraintStart_toEndOf="@id/speakButton"
         app:layout_constraintTop_toTopOf="@id/speakButton" />
 
     <ImageView
@@ -426,17 +412,6 @@
         app:layout_constraintTop_toTopOf="@id/speakButton" />
 
     <ImageView
-        android:id="@+id/callBolnaButtonImage"
-        style="@style/Vk.Badge"
-        android:layout_marginStart="@dimen/vk_badge_inset"
-        android:src="@drawable/ic_gaze_right"
-        android:translationZ="25dp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@id/callBolnaButton"
-        app:layout_constraintStart_toStartOf="@id/callBolnaButton"
-        app:layout_constraintTop_toTopOf="@id/callBolnaButton" />
-
-    <ImageView
         android:id="@+id/backButtonImage"
         style="@style/Vk.Badge"
         android:layout_marginStart="@dimen/vk_badge_inset"
@@ -447,38 +422,21 @@
         app:layout_constraintStart_toStartOf="@id/backButton"
         app:layout_constraintTop_toTopOf="@id/backButton" />
 
-    <!-- Look Left-Up: SOS (confirmed on the Yes/No screen). Look Up: change the call's tone. -->
+    <!-- Look Left-Up: SOS (confirmed on the Yes/No screen). -->
     <TextView
         android:id="@+id/finishSosChip"
         style="@style/Vk.PillTile"
         android:layout_height="56dp"
         android:layout_marginTop="@dimen/vk_gutter"
-        android:layout_marginEnd="@dimen/vk_half_gutter"
         android:background="@drawable/gaze_option_bg_2"
         android:text="@string/TextEntry_Sos"
         android:textColor="@color/vk_emergency_text"
         android:translationZ="22dp"
         android:visibility="invisible"
         app:layout_constraintBottom_toTopOf="@id/speakButton"
-        app:layout_constraintEnd_toStartOf="@id/finishToneChip"
-        app:layout_constraintHorizontal_weight="1"
+        app:layout_constraintEnd_toEndOf="@id/finishBox"
         app:layout_constraintStart_toStartOf="@id/finishBox"
         app:layout_constraintTop_toBottomOf="@id/finishBox" />
-
-    <TextView
-        android:id="@+id/finishToneChip"
-        style="@style/Vk.PillTile"
-        android:layout_height="56dp"
-        android:layout_marginStart="@dimen/vk_half_gutter"
-        android:background="@drawable/gaze_option_bg_2"
-        android:translationZ="22dp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@id/finishSosChip"
-        app:layout_constraintEnd_toEndOf="@id/finishBox"
-        app:layout_constraintHorizontal_weight="2"
-        app:layout_constraintStart_toEndOf="@id/finishSosChip"
-        app:layout_constraintTop_toTopOf="@id/finishSosChip"
-        tools:text="Tone: Warm · from your face" />
 
     <ImageView
         android:id="@+id/finishSosChipImage"
@@ -490,16 +448,5 @@
         app:layout_constraintBottom_toBottomOf="@id/finishSosChip"
         app:layout_constraintStart_toStartOf="@id/finishSosChip"
         app:layout_constraintTop_toTopOf="@id/finishSosChip" />
-
-    <ImageView
-        android:id="@+id/finishToneChipImage"
-        style="@style/Vk.Badge"
-        android:layout_marginStart="@dimen/vk_badge_inset"
-        android:src="@drawable/ic_gaze_up"
-        android:translationZ="25dp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@id/finishToneChip"
-        app:layout_constraintStart_toStartOf="@id/finishToneChip"
-        app:layout_constraintTop_toTopOf="@id/finishToneChip" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

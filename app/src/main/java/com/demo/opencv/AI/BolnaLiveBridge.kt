@@ -33,8 +33,49 @@ import java.util.Locale
  */
 class BolnaLiveBridge(
     private val clock: () -> Long = System::currentTimeMillis,
+    private val onEta: ((EtaReport) -> Unit)? = null,
     private val onTurnArrived: ((LiveTurn) -> Unit)? = null,
 ) {
+
+    /** What the listener said about coming, from `report_eta_to_vakyam`. */
+    data class EtaReport(val minutes: Int?, val coming: Boolean?)
+
+    /** The patient fell asleep: turns are not shown, and the agent is told to end the call kindly. */
+    @Volatile var patientResting: Boolean = false
+        private set
+
+    /** The patient ended the call from the app: the agent is told so on its next tool call. */
+    @Volatile var endedByPatient: Boolean = false
+        private set
+
+    @Volatile private var lastEtaId: String = ""
+
+    fun setPatientState(resting: Boolean, ended: Boolean) {
+        val changed = resting != patientResting || ended != endedByPatient
+        patientResting = resting
+        endedByPatient = ended
+        if (resting || ended) clearStaleTurn()
+        if (changed) postToExternalRelays("/bolna/state", linkedMapOf("resting" to resting, "ended" to ended))
+    }
+
+    /** Handles `POST /bolna/eta`. */
+    fun reportEta(rawBody: String?, etaId: String = "eta-${clock()}"): Map<String, Any?> {
+        if (etaId.isNotEmpty() && etaId == lastEtaId) return linkedMapOf("status" to "ok")
+        lastEtaId = etaId
+        val report = parseEta(rawBody)
+        try {
+            onEta?.invoke(report)
+        } catch (e: Exception) {
+            Log.w(TAG, "onEta listener failed", e)
+        }
+        return linkedMapOf("status" to "ok", "message" to "Shown on the patient's screen. Thank the listener.")
+    }
+
+    private fun refusal(): Map<String, Any?>? = when {
+        endedByPatient -> linkedMapOf("status" to STATUS_ENDED, "message" to "The patient ended the call. Thank the listener and end the call.")
+        patientResting -> linkedMapOf("status" to STATUS_RESTING, "message" to "The patient has fallen asleep. Tell the listener kindly and end the call.")
+        else -> null
+    }
 
     data class LiveTurnRequest(
         val question: String,
@@ -135,6 +176,7 @@ class BolnaLiveBridge(
      */
     @JvmOverloads
     fun submitAndAwaitTurn(rawBody: String?, holdTimeoutMs: Long = HOLD_TIMEOUT_MS): Map<String, Any?> {
+        refusal()?.let { return it }
         val req = parseTurnRequest(rawBody)
             ?: return linkedMapOf("status" to "error", "message" to "Missing question parameter.")
         val turn = startTurn(req.question, req.questionType, req.callerName)
@@ -147,6 +189,7 @@ class BolnaLiveBridge(
         questionType: String,
         holdTimeoutMs: Long = HOLD_TIMEOUT_MS,
     ): Map<String, Any?> {
+        refusal()?.let { return it }
         val clean = question.trim()
         if (clean.isEmpty()) return linkedMapOf("status" to "error", "message" to "Missing question parameter.")
         val turn = startTurn(clean, questionType)
@@ -159,6 +202,7 @@ class BolnaLiveBridge(
      */
     @JvmOverloads
     fun awaitExistingTurn(rawBody: String? = null, holdTimeoutMs: Long = HOLD_TIMEOUT_MS): Map<String, Any?> {
+        refusal()?.let { return it }
         val requestedTurnId = BolnaJson.parseObject(rawBody)?.str("turn_id")?.trim().orEmpty()
         val turn = synchronized(lock) {
             val active = currentTurn
@@ -380,6 +424,7 @@ class BolnaLiveBridge(
                     clearStaleTurn()
                     linkedMapOf("ok" to true)
                 }
+                method == "POST" && path == "/bolna/eta" -> reportEta(body)
                 else -> linkedMapOf("status" to "not_found", "path" to path)
             }
 
@@ -437,7 +482,12 @@ class BolnaLiveBridge(
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val obj = BolnaJson.parseObject(body) ?: return false
             if (obj.str("source") == "android-device") return false // never poll our own embedded socket
+            obj.obj("eta")?.let { eta ->
+                val id = eta.str("eta_id").orEmpty()
+                if (id.isNotEmpty() && id != lastEtaId) reportEta(BolnaJson.write(eta), id)
+            }
             val status = obj.str("status").orEmpty()
+            if (patientResting || endedByPatient) return true
             if (status == STATUS_PENDING || status == STATUS_STILL_TYPING) {
                 val question = obj.str("question")?.trim().orEmpty()
                 val questionType = obj.str("question_type")?.trim().orEmpty().ifEmpty { QUESTION_TYPE_OPEN }
@@ -532,6 +582,34 @@ class BolnaLiveBridge(
         const val STATUS_STILL_TYPING = "still_typing"
         const val STATUS_ANSWERED = "answered"
         const val STATUS_IDLE = "idle"
+        const val STATUS_RESTING = "patient_resting"
+        const val STATUS_ENDED = "call_ended_by_patient"
+
+        private val NOW_WORDS = setOf("now", "abhi", "turant", "right", "immediately", "fauran")
+        private val YES_WORDS = setOf("yes", "y", "true", "haan", "ha", "han", "ji", "coming", "aa")
+        private val NO_WORDS = setOf("no", "n", "false", "nahi", "nahin", "na", "cannot", "cant")
+
+        /**
+         * `{"minutes": "...", "coming": "..."}` as the agent filled it in: minutes may arrive as "10", "10 minutes",
+         * "-1" or "abhi"; coming as yes/no in English or Hinglish. A time given without a clear yes counts as coming.
+         */
+        @JvmStatic
+        fun parseEta(rawBody: String?): EtaReport {
+            val obj = BolnaJson.parseObject(rawBody)
+            val minutesText = (obj?.get("minutes")?.toString() ?: "").trim().lowercase(Locale.ROOT)
+            val comingText = (obj?.get("coming")?.toString() ?: "").trim().lowercase(Locale.ROOT)
+            val words = minutesText.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+            val minutes = Regex("-?\\d{1,4}").find(minutesText)?.value?.toIntOrNull()?.takeIf { it >= 0 }
+                ?: if (words.any { it in NOW_WORDS }) 0 else null
+            val comingWords = comingText.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+            val coming = when {
+                comingWords.any { it in NO_WORDS } -> false
+                comingWords.any { it in YES_WORDS } -> true
+                minutes != null -> true
+                else -> null
+            }
+            return EtaReport(if (coming == false) null else minutes, coming)
+        }
 
         const val QUESTION_TYPE_OPEN = "open"
         const val QUESTION_TYPE_YES_NO = "yes_no"

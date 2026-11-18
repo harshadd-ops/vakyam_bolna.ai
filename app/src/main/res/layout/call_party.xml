@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <TextView
+        android:id="@+id/callInitial"
+        android:layout_width="@dimen/vk_call_avatar"
+        android:layout_height="@dimen/vk_call_avatar"
+        android:background="@drawable/bg_call_avatar"
+        android:elevation="2dp"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center"
+        android:importantForAccessibility="no"
+        android:textColor="@color/vk_on_select"
+        android:textSize="44sp"
+        tools:text="P" />
+
+    <TextView
+        android:id="@+id/callName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/vk_space_l"
+        android:ellipsize="end"
+        android:fontFamily="@font/inter_semibold"
+        android:letterSpacing="-0.02"
+        android:maxLines="1"
+        android:textColor="@color/vk_ink"
+        android:textSize="32sp"
+        tools:text="Priya" />
+
+    <TextView
+        android:id="@+id/callStatus"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/vk_space_xs"
+        android:accessibilityLiveRegion="polite"
+        android:fontFamily="@font/inter_medium"
+        android:gravity="center"
+        android:textColor="@color/vk_ink_soft"
+        android:textSize="18sp"
+        tools:text="On call · 1:24" />
+</merge>

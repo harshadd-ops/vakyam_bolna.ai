@@ -260,7 +260,7 @@ public class dev_mode_display extends Fragment {
 
     private EditText bolnaApiKeyInput, bolnaPatientNameInput, bolnaPhoneInput, bolnaEmergencyPhoneInput,
             bolnaFromPhoneInput, bolnaAlertUrlInput, bolnaPhoneNumberIdInput, bolnaAgentIdInput,
-            bolnaInboundAgentIdInput, bolnaLiveBridgeUrlInput;
+            bolnaInboundAgentIdInput, bolnaLiveBridgeUrlInput, bolnaCaregiverNameInput, bolnaEmergencyNameInput;
     private Spinner bolnaLanguageSpinner, bolnaVoiceSpinner;
     private CheckBox bolnaReplyByCallCheck, bolnaInboundMonitorCheck, bolnaDemoModeCheck;
     private TextView bolnaStatusText;
@@ -270,6 +270,8 @@ public class dev_mode_display extends Fragment {
         bolnaPatientNameInput = view.findViewById(R.id.bolnaPatientNameInput);
         bolnaPhoneInput = view.findViewById(R.id.bolnaPhoneInput);
         bolnaEmergencyPhoneInput = view.findViewById(R.id.bolnaEmergencyPhoneInput);
+        bolnaCaregiverNameInput = view.findViewById(R.id.bolnaCaregiverNameInput);
+        bolnaEmergencyNameInput = view.findViewById(R.id.bolnaEmergencyNameInput);
         bolnaFromPhoneInput = view.findViewById(R.id.bolnaFromPhoneInput);
         bolnaAlertUrlInput = view.findViewById(R.id.bolnaAlertUrlInput);
         bolnaPhoneNumberIdInput = view.findViewById(R.id.bolnaPhoneNumberIdInput);
@@ -304,6 +306,8 @@ public class dev_mode_display extends Fragment {
         bolnaPatientNameInput.setText(u.getBolnaPatientName());
         bolnaPhoneInput.setText(u.getEffectiveBolnaCaregiverPhone());
         bolnaEmergencyPhoneInput.setText(u.getEffectiveBolnaEmergencyPhone());
+        bolnaCaregiverNameInput.setText(u.getBolnaCaregiverName());
+        bolnaEmergencyNameInput.setText(u.getBolnaEmergencyName());
         bolnaFromPhoneInput.setText(u.getBolnaFromPhone());
         bolnaAlertUrlInput.setText(u.getBolnaAlertWebhookUrl());
         bolnaPhoneNumberIdInput.setText(u.getBolnaPhoneNumberId());
@@ -436,6 +440,8 @@ public class dev_mode_display extends Fragment {
         u.setBolnaPatientName(bolnaPatientNameInput.getText().toString());
         u.setBolnaCaregiverPhone(BolnaPayloads.normalizePhoneE164(bolnaPhoneInput.getText().toString()));
         u.setBolnaEmergencyPhone(BolnaPayloads.normalizePhoneE164(bolnaEmergencyPhoneInput.getText().toString()));
+        u.setBolnaCaregiverName(bolnaCaregiverNameInput.getText().toString());
+        u.setBolnaEmergencyName(bolnaEmergencyNameInput.getText().toString());
         u.setBolnaFromPhone(BolnaPayloads.normalizePhoneE164(bolnaFromPhoneInput.getText().toString()));
         u.setBolnaAlertWebhookUrl(bolnaAlertUrlInput.getText().toString());
         if (bolnaLiveBridgeUrlInput != null) {
@@ -485,12 +491,11 @@ public class dev_mode_display extends Fragment {
         void clearSensorSimulations();
     }
 
-    private static final int SIM_ON_COLOR = 0xFF5A2E12;
-
     private void styleSimButton(Button button, boolean on) {
         if (button == null) return;
-        int color = on ? SIM_ON_COLOR : ContextCompat.getColor(button.getContext(), R.color.vk_accent);
+        int color = ContextCompat.getColor(button.getContext(), on ? R.color.vk_accent_blue : R.color.vk_accent);
         button.setBackgroundTintList(ColorStateList.valueOf(color));
+        button.setTextColor(ContextCompat.getColor(button.getContext(), on ? R.color.vk_on_accent : R.color.vk_ink));
     }
 
     @Override

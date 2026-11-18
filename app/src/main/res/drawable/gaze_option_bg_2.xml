@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/vk_key_alt" />
-    <stroke android:width="@dimen/vk_outline" android:color="@color/vk_hairline" />
-    <corners android:radius="@dimen/vk_radius_tile" />
-    <padding android:left="0dp" android:top="0dp" android:right="0dp" android:bottom="0dp" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/gaze_option_bg_1" />
+</layer-list>

@@ -44,6 +44,8 @@ class BolnaManager internal constructor(
     private val pollIntervalMs: Long = 2_000L,
     private val inboundIntervalMs: Long = 15_000L,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Whether the hosted relay at a base URL answers `/health`; a conversation call needs it. */
+    private val bridgeHealth: (String) -> Boolean = { relayAnswers(it) },
 ) {
 
     // ---------------------------------------------------------------- public types
@@ -82,6 +84,16 @@ class BolnaManager internal constructor(
         val liveQuestionType: String? = null,
         /** Unique turn ID for [liveQuestionForPatient]. */
         val liveTurnId: String? = null,
+        /** The name of the person called, from Settings; null when not set. */
+        val listenerName: String? = null,
+        /** Minutes until the listener arrives (0 = now), from `report_eta_to_vakyam` or the post-call extraction. */
+        val etaMinutes: Int? = null,
+        /** Whether the listener said they will come; null when they have not said. */
+        val coming: Boolean? = null,
+        /** A conversation call went out as a one-way message because the live bridge was not reachable. */
+        val downgraded: Boolean = false,
+        /** Bolna's execution status (`no-answer`, `busy`, …) on finished calls, or a local reason on failures. */
+        val status: String? = null,
     ) {
         val finished: Boolean get() = !phase.live
     }
@@ -127,7 +139,20 @@ class BolnaManager internal constructor(
         val replyByCall: Boolean = true,
         val demoMode: Boolean = false,
         val geminiApiKey: String = "",
+        val caregiverName: String = "",
+        val emergencyName: String = "",
     ) {
+        /** The saved name for [phone] when it is the caregiver's or the emergency contact's number. */
+        fun nameFor(phone: String?): String {
+            val number = BolnaPayloads.normalizePhoneE164(phone)
+            if (number.isEmpty()) return ""
+            return when (number) {
+                BolnaPayloads.normalizePhoneE164(caregiverPhone) -> caregiverName.trim()
+                BolnaPayloads.normalizePhoneE164(emergencyPhone) -> emergencyName.trim()
+                else -> ""
+            }
+        }
+
         val agentSettings: BolnaPayloads.AgentSettings
             get() = BolnaPayloads.AgentSettings(
                 patientName = patientName, languageCode = callLanguage, voiceId = voiceId,
@@ -161,9 +186,13 @@ class BolnaManager internal constructor(
     private val listeners = CopyOnWriteArrayList<Listener>()
     private val simulatedTransport by lazy { SimulatedBolnaTransport(clock) }
 
-    internal val liveBridge = BolnaLiveBridge(clock = clock) { turn ->
-        onLiveTurnFromBridge(turn)
-    }
+    internal val liveBridge = BolnaLiveBridge(
+        clock = clock,
+        onTurnArrived = { turn -> onLiveTurnFromBridge(turn) },
+        onEta = { eta -> onEtaFromBridge(eta) },
+    )
+
+    @Volatile private var patientResting = false
 
     @Volatile var activeCall: CallUpdate? = null
         private set
@@ -200,8 +229,50 @@ class BolnaManager internal constructor(
             liveQuestionForPatient = turn.question,
             liveQuestionType = turn.questionType,
             liveTurnId = turn.turnId,
+            listenerName = current?.listenerName,
         )
         emit(update)
+    }
+
+    private fun onEtaFromBridge(eta: BolnaLiveBridge.EtaReport) {
+        val current = activeCall
+        emit(CallUpdate(
+            kind = current?.kind ?: BolnaPayloads.CallKind.ALERT,
+            inbound = current?.inbound ?: false,
+            phase = current?.phase?.takeIf { it.live } ?: Phase.IN_PROGRESS,
+            executionId = current?.executionId,
+            otherParty = current?.otherParty,
+            message = when (eta.coming) {
+                false -> "They cannot come right now."
+                else -> eta.minutes?.let { if (it == 0) "Coming now." else "Coming in about $it min." } ?: "They are coming."
+            },
+            simulated = current?.simulated ?: false,
+            execution = current?.execution,
+            listenerName = current?.listenerName,
+            etaMinutes = eta.minutes,
+            coming = eta.coming,
+        ))
+    }
+
+    /** Called as the patient falls asleep and wakes; a live call is told so on the agent's next tool call. */
+    fun setPatientResting(resting: Boolean) {
+        patientResting = resting
+        liveBridge.setPatientState(resting, liveBridge.endedByPatient)
+    }
+
+    /**
+     * The patient ended the call by eye. A queued call is cancelled; a connected one is closed by the agent,
+     * which hears `call_ended_by_patient` on its next tool call and says goodbye.
+     */
+    fun endCallByPatient(context: Context?, callback: OutcomeCallback?) {
+        liveBridge.setPatientState(patientResting, true)
+        val store = storeFor(context) ?: return callback?.onOutcome(Outcome(true, "Ending the call.")) ?: Unit
+        run({
+            val call = activeCall
+            if (call?.executionId == null || call.phase == Phase.IN_PROGRESS || call.phase == Phase.WRAPPING_UP) {
+                Outcome(true, "Ending the call.")
+            } else stopActiveCall(store)
+        }, callback)
     }
 
     fun updateLiveTurnProgress(words: List<String>?) {
@@ -398,6 +469,8 @@ class BolnaManager internal constructor(
         val kind: BolnaPayloads.CallKind = BolnaPayloads.CallKind.MESSAGE,
         /** Defaults to the caregiver's phone. */
         val recipient: String? = null,
+        /** Greeted by name; blank uses the saved name for [recipient]. */
+        val listenerName: String = "",
     )
 
     /**
@@ -413,23 +486,28 @@ class BolnaManager internal constructor(
         val config = store.load()
         config.missingForCall()?.let {
             val msg = "Bolna is not set up: $it missing (Settings → Bolna)."
-            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, null, msg))
-            finishEarly(callback, "unconfigured", msg)
+            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, null, msg, status = STATUS_UNCONFIGURED))
+            finishEarly(callback, STATUS_UNCONFIGURED, msg)
             return
         }
         synchronized(this) {
             if (activeCall != null) {
-                finishEarly(callback, "busy", "A call is already in progress.")
+                finishEarly(callback, STATUS_ALREADY_ON, "A call is already in progress.")
                 return
             }
             val recipient = BolnaPayloads.normalizePhoneE164(spec.recipient ?: config.caregiverPhone)
                 .ifEmpty { if (config.demoMode) SIM_RECIPIENT else "" }
-            activeCall = CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, Phase.DIALING.label, simulated = config.demoMode)
+            val named = spec.copy(listenerName = spec.listenerName.trim().ifEmpty { config.nameFor(recipient) })
+            liveBridge.setPatientState(patientResting, false)
+            activeCall = CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, Phase.DIALING.label,
+                simulated = config.demoMode, listenerName = named.listenerName.ifEmpty { null })
             activeJob = scope.launch {
                 val result = try {
-                    runOutbound(store, config, spec, recipient)
+                    runOutbound(store, config, named, recipient)
                 } catch (e: Exception) {
                     Log.e(TAG, "call failed", e)
+                    emit(CallUpdate(spec.kind, false, Phase.FAILED, null, recipient, e.message ?: "Call failed",
+                        listenerName = named.listenerName.ifEmpty { null }, status = "error"))
                     BolnaCallResult(false, status = "error", message = e.message ?: "Call failed")
                 } finally {
                     activeCall = null
@@ -448,19 +526,47 @@ class BolnaManager internal constructor(
     }
 
     internal suspend fun runOutbound(store: Store, config: Config, spec: CallSpec, recipient: String): BolnaCallResult {
-        val first = dialAndFollow(store, config, spec, recipient)
+        val current = refreshAgentsIfStale(store, config)
+        var callSpec = spec
+        var downgraded = false
+        if (spec.kind == BolnaPayloads.CallKind.CONVERSATION && !current.demoMode && !liveRelayReachable(current)) {
+            callSpec = spec.copy(kind = BolnaPayloads.CallKind.MESSAGE)
+            downgraded = true
+        }
+        val first = dialAndFollow(store, current, callSpec, recipient, downgraded)
         // SOS that nobody picked up: ring the emergency contact directly.
-        val emergency = BolnaPayloads.normalizePhoneE164(config.emergencyPhone)
+        val emergency = BolnaPayloads.normalizePhoneE164(current.emergencyPhone)
         val missed = first.status in setOf("no-answer", "busy", "failed", "canceled", "error", "network-error")
         if (spec.kind == BolnaPayloads.CallKind.SOS && missed && emergency.isNotEmpty() && emergency != recipient) {
+            val next = callSpec.copy(listenerName = current.emergencyName.trim())
             emit(CallUpdate(spec.kind, false, Phase.DIALING, null, emergency,
-                "Caregiver did not answer: calling the emergency contact", simulated = config.demoMode))
-            return dialAndFollow(store, config, spec, emergency)
+                "Caregiver did not answer: calling the emergency contact", simulated = current.demoMode,
+                listenerName = next.listenerName.ifEmpty { null }))
+            return dialAndFollow(store, current, next, emergency)
         }
         return first
     }
 
-    private suspend fun dialAndFollow(store: Store, config: Config, spec: CallSpec, recipient: String): BolnaCallResult {
+    /** Agents provisioned with older settings or an older prompt are updated before dialling; failures keep the old ones. */
+    private suspend fun refreshAgentsIfStale(store: Store, config: Config): Config {
+        if (config.demoMode || config.apiKey.isBlank()) return config
+        val saved = (store as? FingerprintAware)?.savedFingerprint() ?: return config
+        if (saved.isBlank() || saved == config.agentSettings.fingerprint()) return config
+        val outcome = try { provisionAgents(store) } catch (e: Exception) { Outcome(false, e.message ?: "failed") }
+        if (!outcome.ok) Log.w(TAG, "re-provision before call failed: ${outcome.message}")
+        return try { store.load() } catch (e: Exception) { config }
+    }
+
+    private fun liveRelayReachable(config: Config): Boolean {
+        val url = BolnaPayloads.normalizeBridgeBaseUrl(config.liveBridgeUrl)
+        if (url.isEmpty()) return false
+        return try { bridgeHealth(url) } catch (e: Exception) { false }
+    }
+
+    private suspend fun dialAndFollow(
+        store: Store, config: Config, spec: CallSpec, recipient: String, downgraded: Boolean = false,
+    ): BolnaCallResult {
+        val listener = spec.listenerName.ifEmpty { null }
         val t = transport(config)
         val sim = t.simulated
         val urgency = if (spec.kind == BolnaPayloads.CallKind.SOS) BolnaPayloads.URGENCY_CRITICAL else BolnaPayloads.detectUrgencyLevel(spec.sentence)
@@ -480,24 +586,30 @@ class BolnaManager internal constructor(
             kind = spec.kind,
             voiceIdOverride = if (tone == FacialTone.URGENT) BolnaCatalog.urgentVoiceFor(config.voiceId).id
                 .takeIf { it != BolnaCatalog.voice(config.voiceId).id } else null,
+            listenerName = spec.listenerName,
         )
-        emit(CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, "${Phase.DIALING.label} ${tone.label} tone", simulated = sim))
+        activeCall = CallUpdate(spec.kind, false, Phase.DIALING, null, recipient, "${Phase.DIALING.label} ${tone.label} tone",
+            simulated = sim, listenerName = listener, downgraded = downgraded)
+        emit(activeCall!!)
 
         val start = postCall(t, config.apiKey, request)
         if (start.executionId == null) {
-            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, recipient, start.error ?: "Call failed", simulated = sim))
+            emit(CallUpdate(spec.kind, false, Phase.FAILED, null, recipient, start.error ?: "Call failed", simulated = sim,
+                listenerName = listener, downgraded = downgraded, status = start.status))
             return BolnaCallResult(false, status = start.status, message = start.error ?: "Call failed")
         }
         val id = start.executionId
-        activeCall = CallUpdate(spec.kind, false, Phase.QUEUED, id, recipient, Phase.QUEUED.label, simulated = sim)
+        activeCall = CallUpdate(spec.kind, false, Phase.QUEUED, id, recipient, Phase.QUEUED.label, simulated = sim,
+            listenerName = listener, downgraded = downgraded)
         emit(activeCall!!)
 
         val exec = follow(t, config.apiKey, id) { e, phase ->
-            val update = CallUpdate(spec.kind, false, phase, id, recipient, phaseMessage(phase, e), simulated = sim, execution = e)
+            val update = CallUpdate(spec.kind, false, phase, id, recipient, phaseMessage(phase, e), simulated = sim, execution = e,
+                listenerName = listener, downgraded = downgraded)
             activeCall = update
             emit(update)
         }
-        return finish(spec.kind, false, id, recipient, exec, sim, replyNumber = recipient)
+        return finish(spec.kind, false, id, recipient, exec, sim, replyNumber = recipient, listener = listener, downgraded = downgraded)
     }
 
     private data class Start(val executionId: String?, val status: String, val error: String?)
@@ -570,6 +682,7 @@ class BolnaManager internal constructor(
     private fun finish(
         kind: BolnaPayloads.CallKind, inbound: Boolean, id: String, other: String?,
         e: BolnaExecution?, sim: Boolean, replyNumber: String?,
+        listener: String? = null, downgraded: Boolean = false,
     ): BolnaCallResult {
         liveBridge.clearStaleTurn()
         if (e == null || e.failed) {
@@ -581,7 +694,8 @@ class BolnaManager internal constructor(
                 "stopped", "canceled", "cancelled" -> "Call stopped"
                 else -> e.errorMessage ?: "Call ${e.status}"
             }
-            emit(CallUpdate(kind, inbound, Phase.FAILED, id, other, why, simulated = sim, execution = e))
+            emit(CallUpdate(kind, inbound, Phase.FAILED, id, other, why, simulated = sim, execution = e,
+                listenerName = listener, downgraded = downgraded, status = e?.status ?: "unknown"))
             return BolnaCallResult(false, id, e?.status ?: "unknown", why, transcript = e?.transcript)
         }
         val reply = e.replyForPatient()
@@ -592,8 +706,14 @@ class BolnaManager internal constructor(
             e.transferred -> "Call transferred to the emergency contact."
             else -> "Call finished."
         }
+        val coming = when (e.caregiverComing) {
+            "YES" -> true
+            "NO" -> false
+            else -> if (e.etaMinutes != null) true else null
+        }
         emit(CallUpdate(kind, inbound, Phase.COMPLETED, id, other, message, reply, question,
-            replyNumber ?: e.otherPartyNumber, sim, e))
+            replyNumber ?: e.otherPartyNumber, sim, e, listenerName = listener,
+            etaMinutes = if (coming == false) null else e.etaMinutes, coming = coming, downgraded = downgraded, status = e.status))
         return BolnaCallResult(true, id, e.status, message, e.caregiverResponse ?: reply, question, e.transcript)
     }
 
@@ -729,6 +849,8 @@ class BolnaManager internal constructor(
             replyByCall = app.isBolnaReplyByCall,
             demoMode = app.isBolnaDemoMode,
             geminiApiKey = app.effectiveGeminiApiKey,
+            caregiverName = app.bolnaCaregiverName,
+            emergencyName = app.bolnaEmergencyName,
         )
 
         override fun saveAgentIds(outboundId: String, inboundId: String, fingerprint: String, dispositionsFor: String) {
@@ -838,6 +960,31 @@ class BolnaManager internal constructor(
         placeCall(store, CallSpec(text, "SOS", tone = FacialTone.URGENT, kind = BolnaPayloads.CallKind.SOS), callback)
     }
 
+    /**
+     * A call the patient chose by eye from Home (CONVERSATION) or Quick chat (ALERT, SOS) to [recipient].
+     * [sentence] is what Bolna says: for ALERT the patient's condition in the call language, for CONVERSATION
+     * the one-way message used if live talk is unavailable.
+     */
+    fun placePatientCall(
+        context: Context?,
+        kind: BolnaPayloads.CallKind,
+        sentence: String,
+        recipient: String?,
+        callback: CallCallback?,
+    ) {
+        val store = storeFor(context)
+        if (store == null) {
+            finishEarly(callback, "uninitialized", "Context unavailable for Bolna call.")
+            return
+        }
+        val tone = when (kind) {
+            BolnaPayloads.CallKind.SOS -> FacialTone.URGENT
+            BolnaPayloads.CallKind.CONVERSATION -> FacialTone.CALM
+            else -> null
+        }
+        placeCall(store, CallSpec(sentence, kind.name, tone = tone, kind = kind, recipient = recipient), callback)
+    }
+
     fun sendAnswerBack(context: Context?, question: String, yes: Boolean, toNumber: String?) {
         val store = storeFor(context) ?: return
         if (!store.load().replyByCall) return
@@ -869,6 +1016,20 @@ class BolnaManager internal constructor(
         private const val SIM_RECIPIENT = "+919800000000"
         private const val MAX_CALL_MS = 6 * 60_000L
         private const val MAX_WRAP_UP_MS = 90_000L
+        const val STATUS_UNCONFIGURED = "unconfigured"
+        const val STATUS_NETWORK = "network-error"
+        const val STATUS_ALREADY_ON = "already-active"
+
+        /** `GET {base}/health` within two seconds. */
+        internal fun relayAnswers(baseUrl: String): Boolean {
+            val conn = (java.net.URL("$baseUrl/health").openConnection() as java.net.HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 2_000
+                readTimeout = 2_000
+                setRequestProperty("ngrok-skip-browser-warning", "true")
+            }
+            return try { conn.responseCode in 200..299 } catch (e: IOException) { false } finally { conn.disconnect() }
+        }
 
         @Volatile
         private var instance: BolnaManager? = null

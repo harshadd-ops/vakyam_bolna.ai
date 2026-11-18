@@ -11,16 +11,19 @@
     <dimen name="vk_gutter">12dp</dimen>
     <dimen name="vk_half_gutter">6dp</dimen>
 
-    <dimen name="vk_radius_tile">20dp</dimen>
-    <dimen name="vk_radius_box">14dp</dimen>
+    <dimen name="vk_radius_tile">28dp</dimen>
+    <dimen name="vk_radius_box">28dp</dimen>
     <dimen name="vk_radius_pill">22dp</dimen>
+    <dimen name="vk_radius_card">20dp</dimen>
+    <!-- How far a tile's face sits above its shadow. -->
+    <dimen name="vk_tile_lift">3dp</dimen>
     <dimen name="vk_outline">1dp</dimen>
     <dimen name="vk_outline_focus">4dp</dimen>
 
     <!-- Direction badge on each gaze tile. -->
-    <dimen name="vk_badge">36dp</dimen>
+    <dimen name="vk_badge">22dp</dimen>
     <dimen name="vk_badge_inset">10dp</dimen>
-    <dimen name="vk_tile_top_clearance">50dp</dimen>
+    <dimen name="vk_tile_top_clearance">40dp</dimen>
 
     <!-- Type: targets the patient reads from arm's length, often lying down, are never below 22sp. -->
     <dimen name="vk_text_target">28sp</dimen>
@@ -32,4 +35,14 @@
     <dimen name="vk_text_title">26sp</dimen>
 
     <dimen name="vk_top_bar">56dp</dimen>
+    <dimen name="vk_home_logo_h">88dp</dimen>
+    <dimen name="vk_home_card_h">132dp</dimen>
+    <dimen name="vk_home_calibrate_h">76dp</dimen>
+    <dimen name="vk_home_block_gap">28dp</dimen>
+    <dimen name="vk_home_stack_gap">12dp</dimen>
+    <dimen name="vk_home_call_h">88dp</dimen>
+    <dimen name="vk_home_card_pad">24dp</dimen>
+    <dimen name="vk_call_end_h">72dp</dimen>
+    <dimen name="vk_call_avatar">112dp</dimen>
+    <dimen name="vk_caption_text">44sp</dimen>
 </resources>

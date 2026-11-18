@@ -1,3 +1,12 @@
 <resources>
       <dimen name="fab_margin">48dp</dimen>
-   </resources>
+      <dimen name="vk_home_logo_h">48dp</dimen>
+      <dimen name="vk_home_card_h">118dp</dimen>
+      <dimen name="vk_home_calibrate_h">64dp</dimen>
+      <dimen name="vk_home_block_gap">12dp</dimen>
+      <dimen name="vk_home_stack_gap">12dp</dimen>
+      <dimen name="vk_home_call_h">76dp</dimen>
+      <dimen name="vk_call_end_h">60dp</dimen>
+      <dimen name="vk_call_avatar">88dp</dimen>
+      <dimen name="vk_caption_text">38sp</dimen>
+</resources>

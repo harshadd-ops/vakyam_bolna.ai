@@ -11,7 +11,9 @@ package com.demo.opencv.vision
  *   a classification that keeps flickering (more than one contradicting frame in five).
  * - After a selection the same gaze cannot fire again until the user has looked away, so a
  *   flickering classification cannot enter the same option twice.
- * - Closed eyes need a longer hold than a direction, well above the length of a natural blink.
+ * - Closed eyes need a longer hold than a direction, well above the length of a natural blink, and are
+ *   entered when the eyes open again. A closure longer than [maxClosedMs] is someone resting or falling
+ *   asleep, never a selection.
  */
 class GazeDwellSelector @JvmOverloads constructor(
     private val dwellMs: Long = 300L,
@@ -20,7 +22,8 @@ class GazeDwellSelector @JvmOverloads constructor(
     private val dropoutMs: Long = 250L,     // longest gap the held gaze may go unseen
     private val lockoutMs: Long = 300L,     // return saccade and screen refresh after a selection
     private val rearmNeutralFrames: Int = 3,
-    private val rearmAbsenceMs: Long = 600L // re-arm without a straight reading (e.g. not calibrated)
+    private val rearmAbsenceMs: Long = 600L, // re-arm without a straight reading (e.g. not calibrated)
+    private val maxClosedMs: Long = 2_500L
 ) {
 
     companion object {
@@ -45,6 +48,11 @@ class GazeDwellSelector @JvmOverloads constructor(
     private var lastFireMs = -1L
     private var lastFrameMs = -1L
 
+    // A closure held past closedDwellMs, waiting for the eyes to open
+    private var closedArmed = false
+    private var closedStartMs = 0L
+    private var reopenSinceMs = -1L
+
     fun reset() {
         cancel()
         blockedType = UNRELIABLE
@@ -60,6 +68,8 @@ class GazeDwellSelector @JvmOverloads constructor(
         candidateFrames = 0
         contradictions = 0
         challenger = UNRELIABLE
+        closedArmed = false
+        reopenSinceMs = -1L
     }
 
     /**
@@ -82,6 +92,8 @@ class GazeDwellSelector @JvmOverloads constructor(
                 }
             }
         }
+
+        if (closedArmed) return whenEyesOpen(gazeType, nowMs)
 
         if (lastFireMs >= 0L && nowMs - lastFireMs < lockoutMs) {
             cancel()
@@ -113,13 +125,48 @@ class GazeDwellSelector @JvmOverloads constructor(
         val requiredMs = if (candidate == CLOSED) closedDwellMs else dwellMs
         if (candidateFrames < minFrames || nowMs - candidateStartMs < requiredMs) return 0
 
-        val selected = candidate
+        if (candidate == CLOSED) {
+            closedArmed = true
+            closedStartMs = candidateStartMs
+            reopenSinceMs = -1L
+            return 0
+        }
+        return fire(candidate, nowMs)
+    }
+
+    private fun fire(selected: Int, nowMs: Long, lastSeenMs: Long = nowMs): Int {
         lastFireMs = nowMs
         blockedType = selected
-        blockedSeenMs = nowMs
+        blockedSeenMs = lastSeenMs
         neutralFrames = 0
         cancel()
         return selected
+    }
+
+    private fun whenEyesOpen(gazeType: Int, nowMs: Long): Int {
+        if (gazeType == CLOSED) {
+            reopenSinceMs = -1L
+            if (nowMs - closedStartMs > maxClosedMs) {
+                // Resting: stays blocked until the eyes open, so the rest of the closure cannot fire either
+                blockedType = CLOSED
+                blockedSeenMs = nowMs
+                neutralFrames = 0
+                cancel()
+            }
+            return 0
+        }
+        // One unreadable frame inside a closure is not the eyes opening
+        if (gazeType == UNRELIABLE) {
+            if (reopenSinceMs < 0L) reopenSinceMs = nowMs
+            if (nowMs - reopenSinceMs <= dropoutMs) return 0
+        }
+        val openedAt = if (reopenSinceMs >= 0L) reopenSinceMs else nowMs
+        if (openedAt - closedStartMs > maxClosedMs) {
+            cancel()
+            return 0
+        }
+        // The eyes have been open since openedAt: that already counts as looking away from the closure
+        return fire(CLOSED, nowMs, openedAt)
     }
 
     private fun startCandidate(gazeType: Int, startMs: Long, nowMs: Long, frames: Int) {

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Landscape: the person on the left, what was said on the right, the way out across the top. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/callScreen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vk_canvas"
+    android:clickable="true"
+    android:focusable="true"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/vk_space_xl"
+    android:paddingTop="@dimen/vk_space_m"
+    android:paddingEnd="@dimen/vk_space_xl"
+    android:paddingBottom="@dimen/vk_space_l"
+    android:visibility="gone">
+
+    <include layout="@layout/call_end_target" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="@dimen/vk_space_l"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="2"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <include layout="@layout/call_party" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/vk_space_xl"
+            android:layout_weight="3"
+            android:orientation="vertical">
+
+            <include layout="@layout/call_last_said" />
+
+            <TextView
+                android:id="@+id/callNotice"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:fontFamily="@font/inter"
+                android:lineSpacingMultiplier="1.2"
+                android:textColor="@color/vk_ink_soft"
+                android:textSize="15sp"
+                android:visibility="gone"
+                tools:text="Live talk isn't available right now, so Priya will get a message instead." />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

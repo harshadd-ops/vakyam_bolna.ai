@@ -333,7 +333,8 @@ class SensorHealthController(
     // ---------------------------------------------------------------- shared
     private fun setBanner(banner: SensorBanner, on: Boolean) {
         if (on) banners.add(banner) else banners.remove(banner)
-        val top = banners.firstOrNull()
+        // "Phone warm" and "Charging warm" are not shown. Heat still slows the camera.
+        val top = banners.firstOrNull { it != SensorBanner.THERMAL_CRITICAL && it != SensorBanner.CHARGING_WARM }
         if (top != shownBanner) {
             shownBanner = top
             listener.onBannerChanged(top)

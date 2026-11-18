@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
@@ -42,13 +43,13 @@ public class text_mode_display extends Fragment {
     TextView textInput, sentenceBox;
     TextView contextBox;
     TextView finishBox;
-    TextView finishToneChip;
     ImageButton recordButton;
     final int[] keyboardInputMat = {-1, 1, 2, 0, -1, 3, 4, 5}; // convert gaze type into keyboard input
     List<TextView> keyboardOptions = new ArrayList<>();
     List<TextView> finishedScreenTexts = new ArrayList<>();
     List<ImageView> finishedScreenImages = new ArrayList<>();
     private boolean useFirstLayout = false;
+    private int aimedKey = Integer.MIN_VALUE;
     private boolean finishedScreenDisplayed = false;
     public text_mode_display() {
         // Required empty public constructor
@@ -87,6 +88,39 @@ public class text_mode_display extends Fragment {
         }
     }
 
+    private static final int[] SUB_IDS = {
+            0, R.id.leftGazeSubText, R.id.rightGazeSubText, 0, R.id.leftUpGazeSubText, R.id.rightUpGazeSubText
+    };
+
+    /** The key you are looking at stays filled solid blue. */
+    public void setAim(int gazeType) {
+        if (keyboardOptions.isEmpty() || !isAdded() || useFirstLayout) return;
+        int key = (gazeType >= 0 && gazeType < keyboardInputMat.length) ? keyboardInputMat[gazeType] : -1;
+        if (key == aimedKey) return;
+        aimedKey = key;
+        int on = ContextCompat.getColor(requireContext(), R.color.vk_on_select);
+        int ink = ContextCompat.getColor(requireContext(), R.color.vk_ink);
+        int soft = ContextCompat.getColor(requireContext(), R.color.vk_ink_soft);
+        int count = Math.min(6, keyboardOptions.size());
+        for (int i = 0; i < count; i++) {
+            TextView target = keyboardOptions.get(i);
+            if (target == null) continue;
+            boolean hot = i == key;
+            int left = target.getPaddingLeft();
+            int top = target.getPaddingTop();
+            int right = target.getPaddingRight();
+            int bottom = target.getPaddingBottom();
+            target.setBackgroundResource(hot ? R.drawable.gaze_option_bg_selected : R.drawable.bg_home_aim);
+            target.setPadding(left, top, right, bottom);
+            target.setActivated(hot);
+            target.setTextColor(hot ? on : ink);
+            if (i < SUB_IDS.length && SUB_IDS[i] != 0 && target.getParent() instanceof View) {
+                TextView sub = ((View) target.getParent()).findViewById(SUB_IDS[i]);
+                if (sub != null) sub.setTextColor(hot ? on : soft);
+            }
+        }
+    }
+
     private void setBackground(int index, int originalID, int newID, long delayMillis) {
         if (index < 0 || index >= keyboardOptions.size()) return;
         TextView target = keyboardOptions.get(index);
@@ -95,15 +129,24 @@ public class text_mode_display extends Fragment {
         int top = target.getPaddingTop();
         int right = target.getPaddingRight();
         int bottom = target.getPaddingBottom();
+        int on = ContextCompat.getColor(target.getContext(), R.color.vk_on_select);
+        int ink = ContextCompat.getColor(target.getContext(), R.color.vk_ink);
+        int soft = ContextCompat.getColor(target.getContext(), R.color.vk_ink_soft);
+        TextView sub = null;
+        if (index < SUB_IDS.length && SUB_IDS[index] != 0 && target.getParent() instanceof View) {
+            sub = ((View) target.getParent()).findViewById(SUB_IDS[index]);
+        }
+        TextView subText = sub;
         target.setBackgroundResource(newID);
         target.setPadding(left, top, right, bottom);
-        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                target.setBackgroundResource(originalID);
-                target.setPadding(left, top, right, bottom);
-            }
-        }, delayMillis); // delayMillis is the time after which the color will change back
+        target.setTextColor(on);
+        if (subText != null) subText.setTextColor(on);
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            target.setBackgroundResource(originalID);
+            target.setPadding(left, top, right, bottom);
+            target.setTextColor(ink);
+            if (subText != null) subText.setTextColor(soft);
+        }, delayMillis);
     }
 
     @Override
@@ -155,29 +198,21 @@ public class text_mode_display extends Fragment {
 
         TextView speakBtn = view.findViewById(R.id.speakButton);
         if (speakBtn != null) finishedScreenTexts.add(speakBtn);
-        TextView callBolnaBtn = view.findViewById(R.id.callBolnaButton);
-        if (callBolnaBtn != null) finishedScreenTexts.add(callBolnaBtn);
         TextView backBtn = view.findViewById(R.id.backButton);
         if (backBtn != null) finishedScreenTexts.add(backBtn);
         finishBox = view.findViewById(R.id.finishBox);
         if (finishBox != null) finishedScreenTexts.add(finishBox);
         TextView sosChip = view.findViewById(R.id.finishSosChip);
         if (sosChip != null) finishedScreenTexts.add(sosChip);
-        finishToneChip = view.findViewById(R.id.finishToneChip);
-        if (finishToneChip != null) finishedScreenTexts.add(finishToneChip);
         TextView darkenLayer = view.findViewById(R.id.darkenLayer);
         if (darkenLayer != null) finishedScreenTexts.add(darkenLayer);
 
         ImageView speakImg = view.findViewById(R.id.speakButtonImage);
         if (speakImg != null) finishedScreenImages.add(speakImg);
-        ImageView callBolnaImg = view.findViewById(R.id.callBolnaButtonImage);
-        if (callBolnaImg != null) finishedScreenImages.add(callBolnaImg);
         ImageView backImg = view.findViewById(R.id.backButtonImage);
         if (backImg != null) finishedScreenImages.add(backImg);
         ImageView sosImg = view.findViewById(R.id.finishSosChipImage);
         if (sosImg != null) finishedScreenImages.add(sosImg);
-        ImageView toneImg = view.findViewById(R.id.finishToneChipImage);
-        if (toneImg != null) finishedScreenImages.add(toneImg);
         toggleFinishedScreen(false); // closed finished screen
 
         if (useFirstLayout) {
@@ -212,10 +247,8 @@ public class text_mode_display extends Fragment {
 
         // add click listeners for finished screen
         if (speakBtn != null) speakBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(1));
-        if (callBolnaBtn != null) callBolnaBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(2));
         if (backBtn != null) backBtn.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(5));
         if (sosChip != null) sosChip.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(4));
-        if (finishToneChip != null) finishToneChip.setOnClickListener(v -> textModeListener.onTextModeButtonClicked(0));
 
         for (int i = 0; i < Math.min(6, keyboardOptions.size()); i++) { // add click listeners for the eye gesture buttons
             int finalI = i;
@@ -276,14 +309,10 @@ public class text_mode_display extends Fragment {
                 if (finishedScreenDisplayed && finishBox != null) {
                     setText(finishBox, keyboardData.sentence);
                 }
-                if (finishedScreenDisplayed && callBolnaBtn != null) {
-                    callBolnaBtn.setText(com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn()
+                if (finishedScreenDisplayed && speakBtn != null) {
+                    speakBtn.setText(com.demo.opencv.AI.BolnaManager.getInstance().hasPendingLiveTurn()
                             ? R.string.TextEntry_ReplyLiveCall
-                            : R.string.TextEntry_CallBolna);
-                }
-                if (finishedScreenDisplayed && finishToneChip != null) {
-                    finishToneChip.setText(getString(keyboardData.toneChosenByUser
-                            ? R.string.TextEntry_ToneChosen : R.string.TextEntry_ToneFromFace, toneText(keyboardData.toneName)));
+                            : R.string.TextEntry_Speak);
                 }
                 for (int i = 0; i < keyboardOptions.size(); i++) {
                     if (keyboardData.Options != null && keyboardData.Options.length > i) {
@@ -321,21 +350,9 @@ public class text_mode_display extends Fragment {
                     actual = keyboardInputMat[gesture];
                 }
 
-                if (actual != -1 && actual >= 0 && actual < keyboardOptions.size()) {
-                    if (actual == 0 || actual == 3) {
-                        setBackground(actual, R.drawable.gaze_option_bg_2, R.drawable.gaze_option_bg_selected, 300);
-                    } else {
-                        setBackground(actual, R.drawable.gaze_option_bg_1, R.drawable.gaze_option_bg_selected, 300);
-                    }
-                }
+                if (actual != -1) setAim(gesture);
             }
         });
-    }
-
-    private String toneText(String toneName) {
-        if ("WARM".equals(toneName)) return getString(R.string.TextEntry_ToneWarm);
-        if ("URGENT".equals(toneName)) return getString(R.string.TextEntry_ToneUrgent);
-        return getString(R.string.TextEntry_ToneCalm);
     }
 
     @Override

@@ -6,104 +6,102 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas"
+    android:background="@drawable/bg_screen"
     android:orientation="vertical"
     tools:context="com.demo.opencv.MainActivity">
 
-    <!-- Patient modes first, then caregiver tools after a divider. -->
+    <!-- One row on every screen: the mark, the name, and the four places you can go.
+         The height does not change, so the tiles underneath do not jump. -->
     <LinearLayout
         android:id="@+id/topTabBar"
         android:layout_width="match_parent"
         android:layout_height="@dimen/vk_top_bar"
-        android:background="@color/vk_chrome"
+        android:background="@android:color/transparent"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="@dimen/vk_screen_margin"
-        android:paddingEnd="@dimen/vk_screen_margin"
-        android:visibility="visible">
+        android:paddingStart="12dp"
+        android:paddingEnd="4dp">
 
-        <!-- The brand is the way back to the home screen. -->
-        <TextView
-            android:id="@+id/brandTitle"
-            style="@style/TopTab"
-            android:layout_marginEnd="@dimen/vk_space_s"
-            android:fontFamily="serif"
-            android:text="@string/app_name"
-            android:textColor="@color/brand_title_text"
-            android:textSize="20sp" />
-
-        <TextView
-            android:id="@+id/quickChatButton"
-            style="@style/TopTab"
-            android:text="@string/QuickChat_TopBarTitle" />
+        <ImageButton
+            android:id="@+id/homeChromeButton"
+            android:layout_width="168dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="8dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/Home_Logo"
+            android:padding="0dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_vakyam_lockup"
+            android:visibility="gone" />
 
         <TextView
-            android:id="@+id/textModeButton"
-            style="@style/TopTab"
-            android:text="@string/TextEntry_TopBarTitle" />
+            android:id="@+id/modeTitle"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone"
+            android:text="@string/Home_Logo" />
 
         <TextView
-            android:id="@+id/blinkKeyboardButton"
+            android:id="@+id/tabQuick"
             style="@style/TopTab"
-            android:contentDescription="Spell with Eyes"
-            android:text="Spell"
-            tools:ignore="HardcodedText" />
-
-        <View
-            android:layout_width="1dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="@dimen/vk_space_m"
-            android:layout_marginEnd="@dimen/vk_space_m"
-            android:background="@color/vk_tab_idle_text"
-            android:alpha="0.4" />
+            android:contentDescription="@string/Home_QuickChat_Access"
+            android:text="@string/Home_QuickChat"
+            android:visibility="gone" />
 
         <TextView
-            android:id="@+id/calibrateButton"
+            android:id="@+id/tabTalk"
             style="@style/TopTab"
+            android:contentDescription="@string/Home_Talk_Access"
+            android:text="@string/Home_Talk"
+            android:visibility="gone" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/tabCalibrate"
+            style="@style/TopTab"
+            android:layout_marginEnd="0dp"
+            android:contentDescription="@string/Home_Calibrate_Access"
             android:text="@string/Calibration_TopBarTitle" />
 
-        <TextView
-            android:id="@+id/clinicianModeButton"
-            style="@style/TopTab"
-            android:text="@string/Clinician_TopBarTitle" />
-
-        <TextView
-            android:id="@+id/devModeButton"
-            style="@style/TopTab"
-            android:text="@string/Settings_Title" />
-
-        <!-- Phone heat, charging status and the rest reminder: a chip, so the screen below never shifts. Tap for the full message.
-             It takes whatever room the brand and tabs leave, so neither of those ever has to give way. -->
-        <FrameLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1">
-
-        <TextView
-            android:id="@+id/sensorBanner"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_gravity="end|center_vertical"
-            android:background="@drawable/bg_status_chip"
-            android:clickable="true"
-            android:drawablePadding="6dp"
-            android:ellipsize="end"
-            android:focusable="true"
-            android:fontFamily="sans-serif-medium"
-            android:gravity="center_vertical"
-            android:maxLines="1"
-            android:paddingStart="10dp"
-            android:paddingEnd="16dp"
-            android:textColor="@color/vk_on_chrome"
-            android:textSize="15sp"
-            android:visibility="gone"
-            app:drawableStartCompat="@drawable/ic_thermometer"
-            tools:text="Phone warm"
-            tools:visibility="visible" />
-
-        </FrameLayout>
-
+        <ImageButton
+            android:id="@+id/settingsButton"
+            style="@style/Vk.IconButton"
+            android:contentDescription="@string/Home_DataAndSettings"
+            android:src="@drawable/ic_settings"
+            android:tint="@color/vk_ink" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/sensorBanner"
+        android:layout_width="wrap_content"
+        android:layout_height="36dp"
+        android:layout_gravity="end"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_status_chip"
+        android:clickable="true"
+        android:drawablePadding="6dp"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:fontFamily="@font/inter_medium"
+        android:gravity="center_vertical"
+        android:maxLines="1"
+        android:paddingStart="10dp"
+        android:paddingEnd="14dp"
+        android:textColor="@color/vk_ink"
+        android:textSize="14sp"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/ic_thermometer" />
+
+    <View
+        android:id="@+id/chromeDivider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/vk_hairline"
+        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/typingTestBar"
@@ -190,15 +188,6 @@
             android:id="@+id/fragmentContainerView"
             android:layout_width="match_parent"
             android:layout_height="match_parent" />
-
-        <View
-            android:id="@+id/warmTintOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="#00FF9329"
-            android:clickable="false"
-            android:focusable="false"
-            android:importantForAccessibility="no" />
 
         <com.demo.opencv.sensors.RingLightView
             android:id="@+id/ringLightOverlay"

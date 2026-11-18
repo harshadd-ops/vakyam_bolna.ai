@@ -10,11 +10,16 @@ class FrameRateGovernor(initialFps: Int = SOURCE_FPS) {
     var targetFps: Int = initialFps.coerceIn(MIN_FPS, SOURCE_FPS)
         set(value) { field = value.coerceIn(MIN_FPS, SOURCE_FPS) }
 
+    /** A ceiling on top of [targetFps], e.g. while the patient rests; the thermal policy keeps its own value. */
+    @Volatile
+    var capFps: Int = SOURCE_FPS
+        set(value) { field = value.coerceIn(MIN_FPS, SOURCE_FPS) }
+
     private var nextDueMs = Double.NaN
 
     @Synchronized
     fun shouldProcess(nowMs: Long): Boolean {
-        val fps = targetFps
+        val fps = minOf(targetFps, capFps)
         if (fps >= SOURCE_FPS) {
             nextDueMs = Double.NaN
             return true

@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 3 x 2 grid of equal tiles: 16dp from every screen edge, 12dp between tiles.
+<!-- 3 x 2 grid. 16dp from every edge, 12dp between tiles, 22dp corners.
      Each tile's badge sits in the corner matching its gaze direction. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas"
-    android:padding="@dimen/vk_screen_margin"
+    android:background="@android:color/transparent"
+    android:padding="10dp"
     tools:context=".fragments.quick_chat_display">
 
     <TextView
         android:id="@+id/QuickChatLeftUp"
         style="@style/Vk.Tile"
-        android:layout_marginEnd="@dimen/vk_space_s"
-        android:layout_marginBottom="@dimen/vk_half_gutter"
+        android:layout_margin="6dp"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintBottom_toTopOf="@id/QuickChatLeft"
         app:layout_constraintEnd_toStartOf="@id/QuickChatUp"
@@ -25,10 +24,7 @@
     <TextView
         android:id="@+id/QuickChatUp"
         style="@style/Vk.Tile"
-        android:layout_marginStart="@dimen/vk_space_xs"
-        android:layout_marginEnd="@dimen/vk_space_xs"
-        android:layout_marginBottom="@dimen/vk_half_gutter"
-        android:background="@drawable/gaze_option_bg_2"
+        android:layout_margin="6dp"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintBottom_toTopOf="@id/QuickChatClosed"
         app:layout_constraintEnd_toStartOf="@id/QuickChatRightUp"
@@ -39,8 +35,7 @@
     <TextView
         android:id="@+id/QuickChatRightUp"
         style="@style/Vk.Tile"
-        android:layout_marginStart="@dimen/vk_space_s"
-        android:layout_marginBottom="@dimen/vk_half_gutter"
+        android:layout_margin="6dp"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintBottom_toTopOf="@id/QuickChatRight"
         app:layout_constraintEnd_toEndOf="parent"
@@ -51,7 +46,7 @@
     <TextView
         android:id="@+id/QuickChatLeft"
         style="@style/Vk.Tile"
-        android:layout_marginTop="@dimen/vk_half_gutter"
+        android:layout_margin="6dp"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="@id/QuickChatLeftUp"
@@ -62,7 +57,7 @@
     <TextView
         android:id="@+id/QuickChatClosed"
         style="@style/Vk.Tile"
-        android:layout_marginTop="@dimen/vk_half_gutter"
+        android:layout_margin="6dp"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="@id/QuickChatUp"
@@ -73,7 +68,7 @@
     <TextView
         android:id="@+id/QuickChatRight"
         style="@style/Vk.Tile"
-        android:layout_marginTop="@dimen/vk_half_gutter"
+        android:layout_margin="6dp"
         app:layout_constraintBottom_toBottomOf="parent"
         android:paddingTop="@dimen/vk_tile_top_clearance"
         app:layout_constraintEnd_toEndOf="parent"

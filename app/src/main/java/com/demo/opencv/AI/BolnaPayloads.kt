@@ -27,11 +27,17 @@ object BolnaPayloads {
     const val ALERT_TOOL = "alert_emergency_contacts"
     const val LIVE_CONTEXT_TOOL = "send_context_to_vakyam"
     const val LIVE_WAIT_TOOL = "wait_for_vakyam_reply"
+    const val ETA_TOOL = "report_eta_to_vakyam"
+
+    /** Bumped whenever the agent prompt or tools change, so agents provisioned earlier are updated before a call. */
+    const val PROMPT_VERSION = "2026-11-18"
 
     enum class CallKind(val purpose: String) {
         MESSAGE("Deliver the patient's message and bring the listener's reply back to the patient's screen."),
-        SOS("EMERGENCY. The patient asked for urgent help by eye. Make sure help is on the way right now."),
+        SOS("EMERGENCY. The patient asked for urgent help by eye. Make sure help is on the way right now, ask how many minutes until they arrive, and report it with $ETA_TOOL."),
         REPLY("The listener asked the patient a yes or no question earlier. Give them the patient's answer, then ask if they need anything else."),
+        CONVERSATION("CONVERSATION. The patient wants to talk with the listener. Relay everything the listener says to the patient's screen with $LIVE_CONTEXT_TOOL, questions and statements alike, and speak the patient's replies back. Never answer for the patient."),
+        ALERT("ALERT. The patient needs the listener for the reason in the opening line. Ask whether they can come and in how many minutes, report it with $ETA_TOOL, then thank them and end the call. Do not wait for the patient to type."),
     }
 
     /** Everything an agent is provisioned with; changing any of it means the agent must be updated. */
@@ -48,7 +54,7 @@ object BolnaPayloads {
         fun fingerprint(): String = listOf(
             patientName.trim(), BolnaCatalog.language(languageCode).code, BolnaCatalog.voice(voiceId).id,
             normalizePhoneE164(emergencyPhone), alertWebhookUrl?.trim().orEmpty(), webhookUrl?.trim().orEmpty(),
-            normalizeBridgeBaseUrl(liveBridgeUrl),
+            normalizeBridgeBaseUrl(liveBridgeUrl), PROMPT_VERSION,
         ).joinToString("|")
     }
 
@@ -69,6 +75,8 @@ object BolnaPayloads {
         val kind: CallKind = CallKind.MESSAGE,
         /** Per-call Sarvam voice (`agent_data.voice_id`); null keeps the agent's voice. */
         val voiceIdOverride: String? = null,
+        /** Who is being called, greeted by name; blank greets nobody by name. */
+        val listenerName: String = "",
     )
 
     // ---------------------------------------------------------------- agents
@@ -215,7 +223,7 @@ object BolnaPayloads {
         if (bridgeUrl.isNotEmpty()) {
             tools += linkedMapOf(
                 "name" to LIVE_CONTEXT_TOOL,
-                "description" to "Send the caller's spoken question or message to $patientName's Vakyam eye-gaze screen so $patientName can see matching answer words or a Yes/No prompt and compose their reply with their eyes while staying on this live phone call. Call this whenever the person on the call asks $patientName any question (open-ended or yes/no).",
+                "description" to "Send the caller's spoken question or message to $patientName's Vakyam eye-gaze screen so $patientName can read it in large text and compose their reply with their eyes while staying on this live phone call. Call this whenever the person on the call asks $patientName any question (open-ended or yes/no) or says something meant for $patientName. Returns patient_resting if $patientName has fallen asleep and call_ended_by_patient if $patientName ended the call.",
                 "pre_call_message" to BolnaCatalog.liveHoldMessage(settings.languageCode, patientName),
                 "parameters" to mapOf(
                     "type" to "object",
@@ -267,6 +275,36 @@ object BolnaPayloads {
                     "wait" to "%(wait)s",
                 )),
             )
+
+            tools += linkedMapOf(
+                "name" to ETA_TOOL,
+                "description" to "Show $patientName, on their screen, whether the listener is coming and in how many minutes. Call it once, as soon as the listener answers, on every ALERT or EMERGENCY call.",
+                "pre_call_message" to BolnaCatalog.etaThanks(settings.languageCode, patientName),
+                "parameters" to mapOf(
+                    "type" to "object",
+                    "properties" to linkedMapOf(
+                        "minutes" to mapOf(
+                            "type" to "string",
+                            "description" to "Minutes until they arrive, digits only: 0 for right now, -1 if they did not say.",
+                        ),
+                        "coming" to mapOf(
+                            "type" to "string",
+                            "description" to "yes if they will come or act, no if they cannot.",
+                        ),
+                    ),
+                    "required" to listOf("minutes", "coming"),
+                ),
+                "key" to "custom_task",
+            )
+            params[ETA_TOOL] = linkedMapOf(
+                "method" to "POST",
+                "url" to "$bridgeUrl/bolna/eta",
+                "api_token" to null,
+                "param" to BolnaJson.write(linkedMapOf(
+                    "minutes" to "%(minutes)s",
+                    "coming" to "%(coming)s",
+                )),
+            )
         }
         return linkedMapOf("tools" to tools, "tools_params" to params)
     }
@@ -290,13 +328,15 @@ object BolnaPayloads {
                 Urgency: {urgency_level}. Tone: {facial_tone}. {tone_instructions}
                 Things $name says often: {recent_phrases}.
                 Rules:
-                1. Your opening line has already delivered the message. Hold the rest of the call in {call_language}. If the listener speaks another language, reply in theirs. If they did not understand, restate the message simply in {call_language}.
-                2. Never guess what $name wants. Whenever the listener asks $name ANY question (whether open-ended like what to eat or where it hurts, or a yes/no question), DO NOT end the call. Immediately invoke the $LIVE_CONTEXT_TOOL tool with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions).
+                1. Your opening line has already been spoken. Hold the rest of the call in {call_language}. If the listener speaks another language, reply in theirs. If they did not understand, restate it simply in {call_language}.
+                2. Never guess what $name wants and never answer for $name. Whenever the listener asks $name ANY question (open-ended like what to eat or where it hurts, or yes/no), DO NOT end the call. Immediately invoke the $LIVE_CONTEXT_TOOL tool with question set to their words in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions). On a CONVERSATION call, do the same for anything else the listener says to $name, such as news, reassurance or instructions, with question_type open.
                 3. If $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status still_typing, DO NOT speak a normal text response first; immediately call $LIVE_WAIT_TOOL with wait set to yes so its pre_call_message reassures the listener while $name finishes selecting words with their eyes.
-                4. As soon as $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply clearly and warmly to the listener in {call_language} WITHOUT any quotation marks, then ask if they want to ask anything else and stay on the line for their next follow-up question.
-                5. NEVER output double quotes ("), single quotes ('), asterisks (*), or markdown in your spoken responses, because quotation marks break the voice synthesizer. Keep every reply to one or two short plain-text sentences. Be warm and respectful.
-                6. $emergencyRule
-                7. Only end the call when the listener has no more questions or says goodbye.
+                4. As soon as $LIVE_CONTEXT_TOOL or $LIVE_WAIT_TOOL returns status answered, speak patient_reply clearly and warmly to the listener in {call_language} WITHOUT any quotation marks, then stay on the line for whatever they say next.
+                5. If a tool returns status patient_resting, tell the listener kindly that $name has fallen asleep, so you will end the call now, say goodbye and end the call. If it returns status call_ended_by_patient, say that $name has ended the call, thank them and end the call.
+                6. On an ALERT or EMERGENCY call, ask whether they can come and in how many minutes. As soon as they answer, call $ETA_TOOL once with minutes (digits, 0 for right now, -1 if they did not say) and coming (yes or no). On an ALERT call, then thank them and end the call.
+                7. NEVER output double quotes ("), single quotes ('), asterisks (*), or markdown in your spoken responses, because quotation marks break the voice synthesizer. Keep every reply to one or two short plain-text sentences. Be warm and respectful.
+                8. $emergencyRule
+                9. Otherwise only end the call when the listener has nothing more to say or says goodbye.
             """.trimIndent()
         }
         return """
@@ -455,9 +495,15 @@ object BolnaPayloads {
     @JvmStatic
     fun openingLine(request: CallRequest): String {
         val language = BolnaCatalog.language(request.callLanguage)
-        val greeting = BolnaCatalog.greeting(language.code, request.patientName.ifBlank { "Patient" })
+        val name = request.patientName.ifBlank { "Patient" }
+        val greeting = BolnaCatalog.greeting(language.code, name)
         val sentence = request.patientSentence.trim()
-        return if (request.kind == CallKind.SOS) "${language.emergencyWord} $greeting $sentence" else "$greeting $sentence"
+        return when (request.kind) {
+            CallKind.SOS -> "${language.emergencyWord} $greeting $sentence"
+            CallKind.CONVERSATION -> BolnaCatalog.conversationOpening(language.code, name, request.listenerName)
+            CallKind.ALERT -> BolnaCatalog.alertOpening(language.code, name, request.listenerName, sentence)
+            else -> "$greeting $sentence"
+        }
     }
 
     /** `POST /call` body. `agent_data` only ever carries `voice_id`: `language` is rejected unless the agent is multilingual. */
@@ -482,6 +528,7 @@ object BolnaPayloads {
             "message_kind" to request.kind.name,
             "call_purpose" to request.kind.purpose,
             "opening_line" to openingLine(request),
+            "listener_name" to request.listenerName.trim().ifEmpty { "none" },
             "app_source" to "Vakyam_AAC_v2",
         )
         request.voiceIdOverride?.trim()?.takeIf { it.isNotEmpty() }?.let {
@@ -515,7 +562,7 @@ object BolnaPayloads {
     fun normalizeBridgeBaseUrl(raw: String?): String {
         var trimmed = raw?.trim()?.trimEnd('/').orEmpty()
         if (trimmed.isEmpty()) return ""
-        for (suffix in listOf("/bolna/live-turn", "/bolna/live-wait", "/bolna/pending", "/bolna/reply")) {
+        for (suffix in listOf("/bolna/live-turn", "/bolna/live-wait", "/bolna/pending", "/bolna/reply", "/bolna/eta")) {
             if (trimmed.endsWith(suffix, ignoreCase = true)) {
                 trimmed = trimmed.dropLast(suffix.length).trimEnd('/')
             }
@@ -544,6 +591,11 @@ object BolnaPayloads {
             curl -X POST "$base/bolna/live-wait" \
               -H "Content-Type: application/json" \
               -d '{"wait": "%(wait)s"}'
+
+            # Tool 3: $ETA_TOOL
+            curl -X POST "$base/bolna/eta" \
+              -H "Content-Type: application/json" \
+              -d '{"minutes": "%(minutes)s", "coming": "%(coming)s"}'
         """.trimIndent()
     }
 

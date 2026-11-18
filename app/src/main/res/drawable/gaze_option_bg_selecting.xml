@@ -1,8 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Being chosen: a faint orange glow and a thin orange ring. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/vk_key_selecting" />
-    <stroke android:width="2dp" android:color="@color/vk_brand_orange" />
-    <corners android:radius="@dimen/vk_radius_tile" />
-    <padding android:left="0dp" android:top="0dp" android:right="0dp" android:bottom="0dp" />
-</shape>
+<!-- The tile you are looking at: solid sienna, with a deeper shadow so it reads as raised toward you. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:top="3dp">
+        <shape>
+            <solid android:color="@color/vk_shadow_aim_far" />
+            <corners android:radius="@dimen/vk_radius_tile" />
+        </shape>
+    </item>
+    <item android:top="1dp" android:bottom="1dp">
+        <shape>
+            <solid android:color="@color/vk_shadow_aim_near" />
+            <corners android:radius="@dimen/vk_radius_tile" />
+        </shape>
+    </item>
+    <item android:bottom="@dimen/vk_tile_lift">
+        <shape>
+            <solid android:color="@color/vk_select_fill" />
+            <corners android:radius="@dimen/vk_radius_tile" />
+        </shape>
+    </item>
+</layer-list>

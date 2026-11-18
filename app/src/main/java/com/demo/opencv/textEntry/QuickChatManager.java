@@ -4,6 +4,7 @@ import android.text.TextUtils;
 
 import com.demo.opencv.AI.SosRequester;
 import com.demo.opencv.R;
+import com.demo.opencv.calls.DistressPhrases;
 import com.demo.opencv.personal.PersonalLexicon;
 
 import java.util.Collections;
@@ -144,8 +145,23 @@ public class QuickChatManager {
         }
         if (data != null && !data.isEmpty()) {
             speak(data); // always said in the room first, offline
-            if (sosRequester != null && offersSos(mode, number)) sosRequester.requestSos(data);
+            if (distressRequester != null && DistressPhrases.find(mode, number) != null) {
+                distressRequester.onDistressPhrase(mode, number);
+            } else if (sosRequester != null && offersSos(mode, number)) {
+                sosRequester.requestSos(data);
+            }
         }
+    }
+
+    /** A phrase that means the patient needs someone: the app offers to call about it. */
+    public interface DistressRequester {
+        void onDistressPhrase(int category, int index);
+    }
+
+    private DistressRequester distressRequester;
+
+    public void setDistressRequester(DistressRequester requester) {
+        this.distressRequester = requester;
     }
 
     public int getMode() {

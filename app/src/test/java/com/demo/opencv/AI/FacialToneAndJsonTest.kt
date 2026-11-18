@@ -61,18 +61,18 @@ class FacialToneAndJsonTest {
     }
 
     @Test
-    fun finishScreenGazesChangeToneAskForSosAndIgnoreClosedEyes() {
+    fun finishScreenAsksForSosAndIgnoresClosedEyesAndCallGazes() {
         val m = TextEntryManager()
         val sos = ArrayList<String?>()
         m.setSosRequester { sos += it }
         m.displays.finished = true
         val before = m.callTone()
 
-        m.manageUserInput(3, true) // look up
+        m.manageUserInput(3, true) // look up: Talk places no calls, so there is no call tone to change
         m.updateDisplays()
-        assertEquals(before.next(), m.callTone())
-        assertTrue(m.displays.toneChosenByUser)
-        assertEquals(before.next().name, m.displays.toneName)
+        assertEquals(before, m.callTone())
+        assertFalse(m.displays.toneChosenByUser)
+        assertTrue(m.displays.finished)
 
         m.manageUserInput(5, true) // eyes closed: resting, never an action here
         assertTrue(m.displays.finished)
@@ -82,7 +82,7 @@ class FacialToneAndJsonTest {
         assertEquals(1, sos.size)
         assertNull("no typed words: the default SOS message is used", sos[0])
 
-        m.manageUserInput(2, false) // right: call; stays on the Finish screen
+        m.manageUserInput(2, false) // right: no longer calls; stays on the Finish screen
         assertTrue(m.displays.finished)
         m.manageUserInput(5, false) // right-up: back to typing
         assertFalse(m.displays.finished)

@@ -5,7 +5,7 @@
     android:id="@+id/devModeFragment"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas"
+    android:background="@android:color/transparent"
     tools:context=".fragments.dev_mode_display">
 
     <LinearLayout
@@ -289,6 +289,28 @@
                     android:layout_marginEnd="0dp"
                     android:layout_weight="1"
                     android:hint="@string/Bolna_HintPatientName"
+                    android:inputType="textPersonName|textCapWords" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vk_space_s"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/bolnaCaregiverNameInput"
+                    style="@style/BolnaInput"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintCaregiverName"
+                    android:inputType="textPersonName|textCapWords" />
+
+                <EditText
+                    android:id="@+id/bolnaEmergencyNameInput"
+                    style="@style/BolnaInput"
+                    android:layout_marginEnd="0dp"
+                    android:layout_weight="1"
+                    android:hint="@string/Bolna_HintEmergencyName"
                     android:inputType="textPersonName|textCapWords" />
             </LinearLayout>
 

@@ -20,6 +20,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.demo.opencv.R
 import com.demo.opencv.metrics.TypingTest
 import com.demo.opencv.personal.PersonalLexicon
@@ -53,9 +54,11 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
     private val canvas = color(R.color.vk_canvas)
     private val surfaceTint = color(R.color.vk_surface_tint)
     private val track = color(R.color.vk_track)
-    private val chrome = color(R.color.vk_chrome)
     private val onChrome = color(R.color.vk_on_chrome)
     private val accent = color(R.color.vk_accent)
+    private val accentBlue = color(R.color.vk_accent_blue)
+    private val onAccent = color(R.color.vk_on_accent)
+    private val hairline = color(R.color.vk_hairline)
     private val ink = color(R.color.vk_ink)
     private val inkSoft = color(R.color.vk_ink_soft)
     private val inkMuted = color(R.color.vk_ink_muted)
@@ -159,10 +162,10 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         val header = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(chrome)
+            setBackgroundColor(canvas)
             setPadding(dp(20), 0, dp(8), 0)
         }
-        header.addView(text("Spell", 20f, onChrome), wrap())
+        header.addView(text("Spell", 20f, ink), wrap())
         statusView = text("", 14f, ink).apply {
             gravity = Gravity.CENTER
             maxLines = 1
@@ -170,17 +173,19 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         }
         header.addView(statusView, wrap().apply { marginStart = dp(14) })
         header.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        cameraStatusView = text("Starting camera…", 13f, onChrome, medium = false).apply { maxLines = 1 }
+        cameraStatusView = text("Starting camera…", 13f, inkSoft, medium = false).apply { maxLines = 1 }
         header.addView(cameraStatusView, wrap())
         val closeButton = ImageView(context).apply {
             setImageResource(R.drawable.baseline_close_24)
-            setColorFilter(onChrome)
+            setColorFilter(ink)
             setPadding(dp(10), dp(10), dp(10), dp(10))
             contentDescription = "Close keyboard"
             setOnClickListener { listener?.onClose() }
         }
         header.addView(closeButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(12) })
         root.addView(header, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(52)))
+        root.addView(View(context).apply { setBackgroundColor(hairline) },
+            LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(1)))
 
         val body = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -464,9 +469,9 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         val rowRadius = dp(14).toFloat()
         matrix.forEachIndexed { r, row ->
             val isActiveRow = r == engine.activeRowIdx
-            // The scanned row is tinted amber and ringed in ink, so it reads without relying on colour alone.
+            // The scanned row is tinted and ringed, so it reads without relying on colour alone.
             rowViews[r].background = when {
-                isActiveRow && engine.tier == ScanTier.ROW -> rounded(selectingSoft, rowRadius, ink, dp(3))
+                isActiveRow && engine.tier == ScanTier.ROW -> rounded(selecting, rowRadius)
                 isActiveRow && engine.tier == ScanTier.COLUMN -> rounded(Color.TRANSPARENT, rowRadius, inkSoft, dp(2))
                 else -> null
             }
@@ -475,15 +480,19 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
                 val value = row.items[c].value
                 val isSpeak = value == KeyActions.SPEAK_AND_SAVE
                 val isSuggestion = row.style == RowStyle.SUGGESTIONS
+                val onBlue = isActiveKey || (isActiveRow && engine.tier == ScanTier.ROW && isSuggestion)
                 key.background = when {
-                    isActiveKey && isSuggestion -> rounded(selecting, dp(10).toFloat(), ink, dp(3))
-                    isActiveKey -> keyFace(selecting, stroke = ink)
+                    isActiveKey && isSuggestion -> rounded(selecting, dp(10).toFloat())
+                    isActiveKey -> keyFace(selecting)
                     isSuggestion -> null
-                    isSpeak -> keyFace(accent)
+                    isSpeak -> keyFace(accentBlue)
                     row.style == RowStyle.LETTERS || value == KeyActions.SPACE -> keyFace(keyFlat)
                     else -> keyFace(keyFunction)
                 }
-                key.setTextColor(if (isSpeak && !isActiveKey) onChrome else ink)
+                key.setTextColor(when {
+                    onBlue || isSpeak -> onAccent
+                    else -> ink
+                })
             }
         }
     }
@@ -530,7 +539,11 @@ class BlinkKeyboardOverlay @JvmOverloads constructor(
         text = value
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         setTextColor(color)
-        typeface = Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
+        typeface = try {
+            ResourcesCompat.getFont(context, if (medium) R.font.inter_medium else R.font.inter_regular)
+        } catch (e: Exception) {
+            null
+        } ?: Typeface.create(if (medium) "sans-serif-medium" else "sans-serif", Typeface.NORMAL)
     }
 
     private fun wrap() = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)

@@ -40,6 +40,7 @@ public class UserDataManager extends Application {
     public final int calibrationTemplateNum = 6;
     private int sensitivity = 20;
     private String language = "English";
+    private String themeMode = "light";
     private String bolnaApiKey = "";
     private String bolnaAgentId = "";
     private String bolnaCaregiverPhone = "";
@@ -52,6 +53,8 @@ public class UserDataManager extends Application {
             {"BolnaInboundAgentId", ""},
             {"BolnaEmergencyPhone", ""},
             {"BolnaFromPhone", ""},
+            {"BolnaCaregiverName", ""},
+            {"BolnaEmergencyName", ""},
             {"BolnaCallLanguage", "hi"},
             {"BolnaVoiceId", "simran"},
             {"BolnaAlertWebhookUrl", ""},
@@ -73,13 +76,12 @@ public class UserDataManager extends Application {
     @Override
     public void onCreate() { // initialize the shared preferences
         super.onCreate();
-        // One dark, low-glare palette whatever the phone's theme (res/values/colors.xml says why).
-        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
         mContext = this;
         dataStore = new RxPreferenceDataStoreBuilder(this, "settings").build();
 
         // set up default settings
         defaultSettings.put("Language", "English");
+        defaultSettings.put("Theme", "light");
         defaultSettings.put("LightingThreshold", "0");
         defaultSettings.put("TextEntryMode", "2");
         defaultSettings.put("Sensitivity", "20");
@@ -88,6 +90,9 @@ public class UserDataManager extends Application {
         defaultSettings.put("BolnaCaregiverPhone", "");
         defaultSettings.put("BolnaPatientName", "Patient");
         for (String[] entry : BOLNA_DEFAULTS) defaultSettings.put(entry[0], entry[1]);
+
+        themeMode = "light";
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
 
         TypingTest.attach(this);
     }
@@ -105,6 +110,7 @@ public class UserDataManager extends Application {
     public void getSettings() {
         // get string values
         language = getString("Language");
+        themeMode = "light";
         // Hindi used to be typed in Devanagari; it is now Hinglish, Hindi in English letters
         if ("Hindi".equals(language)) setLanguage("Hinglish");
         else if (!"Hinglish".equals(language)) language = "English"; // a saved language that is no longer offered
@@ -241,6 +247,53 @@ public class UserDataManager extends Application {
     }
 
     // Getter and Setter
+    public boolean isLightTheme() { return true; }
+
+    /** The app has one palette. A saved dark choice is left on disk and ignored. */
+    public void setThemeMode(String mode) {
+        themeMode = "light";
+        if (dataStore == null) return;
+        try {
+            Preferences.Key<String> theme = PreferencesKeys.stringKey("Theme");
+            Preferences.Key<String> chosen = PreferencesKeys.stringKey("ThemeChosen");
+            dataStore.updateDataAsync(prefsIn -> {
+                MutablePreferences mutable = prefsIn.toMutablePreferences();
+                mutable.set(theme, themeMode);
+                mutable.set(chosen, "true");
+                return Single.just(mutable);
+            }).blockingGet();
+        } catch (Exception e) {
+            Log.e("UserSettings", "Theme save failed", e);
+            setString("Theme", themeMode);
+            setString("ThemeChosen", "true");
+        }
+    }
+
+    private String peekString(String name) {
+        if (dataStore == null) return "";
+        try {
+            Preferences.Key<String> preference = PreferencesKeys.stringKey(name);
+            String value = dataStore.data().map(prefs -> {
+                String saved = prefs.get(preference);
+                return saved == null ? "" : saved;
+            }).firstElement().blockingGet();
+            return value == null ? "" : value;
+        } catch (Exception e) {
+            Log.e("UserSettings", "Error reading " + name, e);
+            return "";
+        }
+    }
+
+    private void writeNow(String name, String value) {
+        if (dataStore == null) return;
+        Preferences.Key<String> preference = PreferencesKeys.stringKey(name);
+        dataStore.updateDataAsync(prefsIn -> {
+            MutablePreferences mutable = prefsIn.toMutablePreferences();
+            mutable.set(preference, value);
+            return Single.just(mutable);
+        }).blockingGet();
+    }
+
     public String getLanguage() {return language; }
     public void setLanguage(String language) {
         this.language = language;
@@ -418,6 +471,14 @@ public class UserDataManager extends Application {
 
     public String getBolnaFromPhone() { return bolnaSetting("BolnaFromPhone"); }
     public void setBolnaFromPhone(String v) { setBolnaSetting("BolnaFromPhone", v); }
+
+    /** Who answers the caregiver phone, shown on the call chooser and greeted by name on calls. */
+    public String getBolnaCaregiverName() { return bolnaSetting("BolnaCaregiverName"); }
+    public void setBolnaCaregiverName(String v) { setBolnaSetting("BolnaCaregiverName", v); }
+
+    /** Who answers the family / emergency phone. */
+    public String getBolnaEmergencyName() { return bolnaSetting("BolnaEmergencyName"); }
+    public void setBolnaEmergencyName(String v) { setBolnaSetting("BolnaEmergencyName", v); }
 
     /** ISO 639-1 code of the call language (hi, en, mr, ta, te, bn, gu, kn, ml, pa, od). */
     public String getBolnaCallLanguage() { return bolnaSetting("BolnaCallLanguage"); }

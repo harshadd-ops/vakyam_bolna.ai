@@ -17,8 +17,13 @@ public interface ContractInterface {
         void openClinician();
         void openCalibration();
         void openQuickChat();
+        void openSpell();
+        void openCallChooser(); // Home, look up: who should Bolna call?
+        void onHomeNeedsCalibration(); // a home glance finished before this session was calibrated
         void onSentenceForPatient(String sentence); // said into the microphone or typed as context
         void requestSosConfirmation(String sentence); // ask "Call for emergency help now?" on the Yes/No screen
+        default void onDistressPhrase(int category, int index) {} // Quick chat pain, cold, bathroom...: offer to call someone
+        default void onMicError(boolean recognitionUnavailable) {} // Talk's microphone heard nothing usable, or cannot recognise speech now
     }
 
     interface Model {
@@ -44,6 +49,10 @@ public interface ContractInterface {
         void speakCaregiverMessage(String text);
         void speakPatientText(String text); // in the voice of the patient's language
         void setGazeInputPaused(boolean paused); // eye gestures stop selecting while another screen reads the eyes
+        default boolean isGazeInputPaused() { return false; }
+        default void setRestPaused(boolean paused) {} // the patient is resting: no eye gesture selects anything
+        default void setInputBlocked(String reason, boolean blocked) {} // a full-screen overlay (call, caption) reads the eyes
+        void noteSelection(); // the short beep that confirms a deliberate selection
         default boolean isCalibratedInSession() { return false; }
         void finishTypingTest();
         void clearText(); // empty the text box of every gaze text-entry mode

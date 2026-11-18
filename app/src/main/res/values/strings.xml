@@ -204,4 +204,83 @@
     <string name="Bolna_CopyCurl">Copy cURL</string>
     <string name="Bolna_SimOpenQuestion">Demo live open Q</string>
     <string name="Bolna_StatusReady">Bolna: ready</string>
+
+    <string name="Home_Logo">Vakyam</string>
+    <string name="Home_QuickChat">Quick chat</string>
+    <string name="Home_Talk">Talk</string>
+    <string name="Home_LookLeft">Look left</string>
+    <string name="Home_LookRight">Look right</string>
+    <string name="Home_CalibrateHint">Close your eyes and hold</string>
+    <string name="Home_CalibrateFirst">Calibrate first</string>
+    <string name="Home_Spell">Spell</string>
+    <string name="Home_SpellHint">Look up</string>
+    <string name="Home_QuickChat_Access">Quick chat. Look left.</string>
+    <string name="Home_Talk_Access">Talk. Look right.</string>
+    <string name="Home_Calibrate_Access">Calibrate. Close your eyes and hold.</string>
+    <string name="Home_Spell_Access">Spell. Look up and right.</string>
+    <string name="Home_BackHome">Home</string>
+    <string name="Home_DataAndSettings">Data and settings</string>
+    <string name="Home_ThemeLight">Light theme</string>
+    <string name="Home_ThemeDark">Dark theme</string>
+    <string name="Home_Call">Call</string>
+    <string name="Home_CallHint">Look up</string>
+    <string name="Home_Call_Access">Call someone. Look up.</string>
+    <string name="Settings_SpellKeyboard">Spell keyboard</string>
+
+    <!-- Resting -->
+    <string name="Rest_Title">Resting</string>
+    <string name="Rest_TapToWake">Tap to wake</string>
+    <string name="Rest_SinceTapToWake">Since %1$s · tap to wake</string>
+    <string name="Rest_WelcomeBack">Welcome back</string>
+    <string name="Rest_LookUpToContinue">Look up to continue</string>
+    <string name="Rest_PhoneMoved">The phone has moved. Please point it at %1$s\'s face again.</string>
+
+    <!-- Calls -->
+    <string name="Call_ChooseTitle">Who should I call?</string>
+    <string name="Call_Back">Back</string>
+    <string name="Call_DefaultCaregiver">Caregiver</string>
+    <string name="Call_DefaultFamily">Family</string>
+    <string name="Call_NoNumber">No number yet</string>
+    <string name="Call_Placing">Calling %1$s…</string>
+    <string name="Call_Ringing">Ringing %1$s…</string>
+    <string name="Call_Connected">On call with %1$s</string>
+    <string name="Call_Waiting">Waiting for %1$s to speak…</string>
+    <string name="Call_TheySaid">%1$s said</string>
+    <string name="Call_EndHint">Look up to end the call</string>
+    <string name="Call_EndConfirm">End the call?</string>
+    <string name="Call_EndYes">End call</string>
+    <string name="Call_EndNo">Stay on</string>
+    <string name="Call_Ending">Ending the call…</string>
+    <string name="Call_Ended">Call ended</string>
+    <string name="Call_AskOne">Call %1$s?</string>
+    <string name="Call_YouSaid">You said</string>
+    <string name="Call_NoAnswer">%1$s didn\'t answer.</string>
+    <string name="Call_Busy">%1$s\'s line is busy.</string>
+    <string name="Call_TryOther">Call %1$s instead?</string>
+    <string name="Call_NoInternet">No internet, so the call can\'t go through. Check the Wi-Fi or mobile data.</string>
+    <string name="Call_NotSetUp">Calls aren\'t set up yet. Ask a caregiver to add the phone number in Settings.</string>
+    <string name="Call_Failed">The call couldn\'t go through. Please try again in a minute.</string>
+    <string name="Call_NoLiveBridge">Live talk isn\'t available right now, so %1$s will get a message instead.</string>
+    <string name="Call_AlreadyOn">A call is already going on.</string>
+    <string name="Call_Resting">The patient is resting.</string>
+
+    <!-- Words heard in Talk -->
+    <string name="Caption_Heard">Heard</string>
+    <string name="Caption_TapToClose">Tap to close</string>
+    <string name="Talk_MicError">Didn\'t catch that. Tap the mic and speak again.</string>
+    <string name="Talk_MicOffline">No speech recognition right now. Type the words in the context box instead.</string>
+
+    <!-- Asking for help from Quick chat -->
+    <string name="Distress_AskCall">Call %1$s about this?</string>
+    <string name="Help_Calling">Asking %1$s to come</string>
+    <string name="Help_Coming">%1$s is coming</string>
+    <string name="Help_ComingIn">%1$s is coming · about %2$d min</string>
+    <string name="Help_ComingSpoken">%1$s is coming.</string>
+    <string name="Help_ComingInSpoken">%1$s will be here in about %2$d minutes.</string>
+    <string name="Help_NotComing">%1$s can\'t come right now.</string>
+    <string name="Help_Overdue">%1$s isn\'t here yet. Call again?</string>
+    <string name="Help_TapWhenHere">Tap when they arrive</string>
+    <string name="Help_MinutesLeft">%1$d min</string>
+    <string name="Bolna_HintCaregiverName">Caregiver name (who answers the caregiver phone)</string>
+    <string name="Bolna_HintEmergencyName">Family / emergency contact name</string>
 </resources>

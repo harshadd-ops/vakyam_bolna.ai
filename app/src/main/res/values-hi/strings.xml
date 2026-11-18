@@ -101,4 +101,67 @@
     <string name="Bolna_HintLiveBridgeUrl">Live bridge URL (https://… tunnel ya relay)</string>
     <string name="Bolna_CopyCurl">cURL copy karein</string>
     <string name="Bolna_SimOpenQuestion">Demo live sawaal</string>
+
+    <string name="Home_QuickChat">Jaldi baat</string>
+    <string name="Home_Talk">Baat</string>
+    <string name="Home_LookLeft">Left dekhiye</string>
+    <string name="Home_LookRight">Right dekhiye</string>
+    <string name="Home_CalibrateHint">Aankhein band karke rukiye</string>
+    <string name="Home_CalibrateFirst">Pehle calibrate karein</string>
+    <string name="Home_SpellHint">Upar dekhiye</string>
+    <string name="Home_QuickChat_Access">Jaldi baat. Left dekhiye.</string>
+    <string name="Home_Talk_Access">Baat. Right dekhiye.</string>
+    <string name="Home_Calibrate_Access">Calibrate. Aankhein band karke rukiye.</string>
+    <string name="Home_Spell_Access">Spell. Upar right dekhiye.</string>
+    <string name="Home_CallHint">Upar dekhiye</string>
+    <string name="Home_Call_Access">Call karein. Upar dekhiye.</string>
+
+    <string name="Rest_Title">Aaram</string>
+    <string name="Rest_TapToWake">Jagane ke liye chhuiye</string>
+    <string name="Rest_SinceTapToWake">%1$s se · jagane ke liye chhuiye</string>
+    <string name="Rest_WelcomeBack">Phir se swagat hai</string>
+    <string name="Rest_LookUpToContinue">Aage badhne ke liye upar dekhiye</string>
+    <string name="Rest_PhoneMoved">Phone hil gaya hai. Kripya ise phir se %1$s ke chehre ki taraf kijiye.</string>
+
+    <string name="Call_ChooseTitle">Kise call karein?</string>
+    <string name="Call_Back">Wapas</string>
+    <string name="Call_DefaultFamily">Parivaar</string>
+    <string name="Call_NoNumber">Number nahi hai</string>
+    <string name="Call_Placing">%1$s ko call ho rahi hai…</string>
+    <string name="Call_Ringing">%1$s ka phone baj raha hai…</string>
+    <string name="Call_Connected">%1$s se baat ho rahi hai</string>
+    <string name="Call_Waiting">%1$s ke bolne ka intezaar…</string>
+    <string name="Call_TheySaid">%1$s ne kaha</string>
+    <string name="Call_EndHint">Call khatam karne ke liye upar dekhiye</string>
+    <string name="Call_EndConfirm">Call khatam karein?</string>
+    <string name="Call_EndYes">Call khatam</string>
+    <string name="Call_EndNo">Baat jaari</string>
+    <string name="Call_Ending">Call khatam ho rahi hai…</string>
+    <string name="Call_Ended">Call khatam hui</string>
+    <string name="Call_AskOne">%1$s ko call karein?</string>
+    <string name="Call_YouSaid">Aapne kaha</string>
+    <string name="Call_NoAnswer">%1$s ne call nahi uthaya.</string>
+    <string name="Call_Busy">%1$s ki line busy hai.</string>
+    <string name="Call_TryOther">Kya %1$s ko call karein?</string>
+    <string name="Call_NoInternet">Internet nahi hai, isliye call nahi ho sakti. Wi-Fi ya mobile data dekhiye.</string>
+    <string name="Call_NotSetUp">Call abhi set nahi hai. Caregiver se Settings mein phone number daalne ko kahiye.</string>
+    <string name="Call_Failed">Call nahi ho paayi. Ek minute baad phir koshish kijiye.</string>
+    <string name="Call_NoLiveBridge">Abhi live baat nahi ho sakti, isliye %1$s ko sandesh bheja jaayega.</string>
+    <string name="Call_AlreadyOn">Ek call pehle se chal rahi hai.</string>
+    <string name="Call_Resting">Mareez aaram kar rahe hain.</string>
+
+    <string name="Caption_Heard">Suna</string>
+    <string name="Caption_TapToClose">Band karne ke liye chhuiye</string>
+    <string name="Talk_MicError">Samajh nahi aaya. Mic dabaakar phir boliye.</string>
+    <string name="Talk_MicOffline">Abhi aawaz pehchaan nahi ho rahi. Context box mein likh dijiye.</string>
+
+    <string name="Distress_AskCall">Kya iske baare mein %1$s ko call karein?</string>
+    <string name="Help_Calling">%1$s ko bulaaya ja raha hai</string>
+    <string name="Help_Coming">%1$s aa rahe hain</string>
+    <string name="Help_ComingIn">%1$s aa rahe hain · lagbhag %2$d min</string>
+    <string name="Help_ComingSpoken">%1$s aa rahe hain.</string>
+    <string name="Help_ComingInSpoken">%1$s lagbhag %2$d minute mein aa rahe hain.</string>
+    <string name="Help_NotComing">%1$s abhi nahi aa sakte.</string>
+    <string name="Help_Overdue">%1$s abhi tak nahi aaye. Phir se call karein?</string>
+    <string name="Help_TapWhenHere">Aane par chhuiye</string>
 </resources>

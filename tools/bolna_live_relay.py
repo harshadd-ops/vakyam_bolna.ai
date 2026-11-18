@@ -72,6 +72,39 @@ class LiveRelayState:
         self.cond = threading.Condition()
         self.counter = 0
         self.current_turn: Optional[Dict[str, Any]] = None
+        self.patient_resting = False
+        self.ended_by_patient = False
+        self.eta: Optional[Dict[str, Any]] = None
+        self.eta_counter = 0
+
+    def refusal(self) -> Optional[Dict[str, Any]]:
+        """The app said the patient ended the call or fell asleep: tell the agent instead of holding."""
+        if self.ended_by_patient:
+            return {"status": "call_ended_by_patient", "message": "The patient ended the call. Thank the listener and end the call."}
+        if self.patient_resting:
+            return {"status": "patient_resting", "message": "The patient has fallen asleep. Tell the listener kindly and end the call."}
+        return None
+
+    def set_patient_state(self, resting: bool, ended: bool) -> None:
+        with self.cond:
+            self.patient_resting = resting
+            self.ended_by_patient = ended
+            if resting or ended:
+                self.current_turn = None
+            self.cond.notify_all()
+        print(f"[STATE] resting={resting} ended_by_patient={ended}", flush=True)
+
+    def report_eta(self, minutes: str, coming: str) -> Dict[str, Any]:
+        with self.cond:
+            self.eta_counter += 1
+            self.eta = {
+                "eta_id": f"eta-{self.eta_counter}-{int(time.time() * 1000)}",
+                "minutes": str(minutes or "").strip(),
+                "coming": str(coming or "").strip(),
+                "at": time.time(),
+            }
+        print(f"[ETA] minutes={self.eta['minutes']} coming={self.eta['coming']}", flush=True)
+        return {"status": "ok", "message": "Shown on the patient's screen. Thank the listener."}
 
     def _expire_if_stale_locked(self) -> None:
         if self.current_turn is None:
@@ -168,8 +201,11 @@ class LiveRelayState:
         with self.cond:
             self._expire_if_stale_locked()
             turn = self.current_turn
+            # ETA reports stay visible for two minutes; the app deduplicates them by eta_id.
+            eta = self.eta if self.eta and time.time() - self.eta["at"] < 120 else None
+            extra = {"eta": {k: v for k, v in eta.items() if k != "at"}} if eta else {}
             if turn is None or turn.get("status") == "answered":
-                return {"status": "idle", "source": "python-relay"}
+                return {"status": "idle", "source": "python-relay", **extra}
             return {
                 "status": turn["status"],
                 "turn_id": turn["turn_id"],
@@ -178,6 +214,7 @@ class LiveRelayState:
                 "caller_name": turn.get("caller_name", ""),
                 "partial_words": turn.get("partial_words", ""),
                 "source": "python-relay",
+                **extra,
             }
 
     def update_progress(self, partial_words: str, turn_id: str = "") -> bool:
@@ -267,7 +304,10 @@ def make_handler(state: LiveRelayState):
         def do_POST(self) -> None:
             path = self.path.split("?", 1)[0]
             body = self._read_body()
-            if path == "/bolna/live-turn":
+            refusal = state.refusal() if path in ("/bolna/live-turn", "/bolna/live-wait") else None
+            if refusal is not None:
+                self._send_json(200, refusal)
+            elif path == "/bolna/live-turn":
                 parsed = parse_turn_payload(body)
                 if not parsed:
                     self._send_json(400, {"status": "error", "message": "Missing question in request body."})
@@ -297,6 +337,16 @@ def make_handler(state: LiveRelayState):
             elif path == "/bolna/clear":
                 state.clear()
                 self._send_json(200, {"ok": True})
+            elif path in ("/bolna/eta", "/bolna/state"):
+                try:
+                    obj = json.loads(body) if body else {}
+                except Exception:
+                    obj = {}
+                if path == "/bolna/eta":
+                    self._send_json(200, state.report_eta(str(obj.get("minutes") or ""), str(obj.get("coming") or "")))
+                else:
+                    state.set_patient_state(bool(obj.get("resting")), bool(obj.get("ended")))
+                    self._send_json(200, {"ok": True})
             else:
                 self._send_json(404, {"status": "not_found", "path": path})
 
@@ -613,6 +663,11 @@ def main() -> None:
         default="",
         help="Optional public HTTPS bridge URL override when running --provision",
     )
+    parser.add_argument(
+        "--provision-on-start",
+        action="store_true",
+        help="Also provision agents at startup. Off by default: the app provisions them with its newer prompt and tools.",
+    )
     args = parser.parse_args()
 
     if args.provision:
@@ -620,10 +675,11 @@ def main() -> None:
         return
 
     auto_setup_adb_reverse(args.port)
-    try:
-        provision_bolna_agents(bridge_url_override=args.bridge_url)
-    except Exception as exc:
-        print(f"[INFO] Skipping startup agent auto-provision ({exc})", flush=True)
+    if args.provision_on_start:
+        try:
+            provision_bolna_agents(bridge_url_override=args.bridge_url)
+        except Exception as exc:
+            print(f"[INFO] Skipping startup agent auto-provision ({exc})", flush=True)
 
     state = LiveRelayState(hold_seconds=args.hold_seconds)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(state))

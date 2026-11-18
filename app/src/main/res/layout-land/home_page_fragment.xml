@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home, landscape: the same three looks. Up calls someone, left opens Quick chat, right opens Talk. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/vk_space_xl"
+    android:paddingEnd="@dimen/vk_space_xl"
+    tools:context=".fragments.home_page_display">
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <ImageView
+        android:id="@+id/homeWordmark"
+        android:layout_width="260dp"
+        android:layout_height="56dp"
+        android:layout_marginBottom="@dimen/vk_space_l"
+        android:contentDescription="@string/Home_Logo"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_vakyam_lockup" />
+
+    <LinearLayout
+        android:id="@+id/homeActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_horizontal"
+        android:maxWidth="760dp"
+        android:orientation="vertical">
+
+        <LinearLayout
+            android:id="@+id/callCard"
+            style="@style/Vk.HomeCard"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vk_home_call_h"
+            android:contentDescription="@string/Home_Call_Access"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingEnd="18dp">
+
+            <FrameLayout
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_call_icon"
+                android:tag="well">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_call" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/vk_space_l"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/Vk.HomeCard.Title"
+                    android:text="@string/Home_Call"
+                    android:textSize="24sp" />
+
+                <TextView
+                    style="@style/Vk.HomeCard.Hint"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/Home_CallHint"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <ImageView
+                android:layout_width="@dimen/vk_badge"
+                android:layout_height="@dimen/vk_badge"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_gaze_up" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vk_home_card_h"
+            android:layout_marginTop="@dimen/vk_home_stack_gap"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/quickChatCard"
+                style="@style/Vk.HomeCard"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="@dimen/vk_half_gutter"
+                android:layout_weight="1"
+                android:contentDescription="@string/Home_QuickChat_Access">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="bottom"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/vk_home_card_pad"
+                    android:paddingEnd="@dimen/vk_home_card_pad"
+                    android:paddingBottom="18dp">
+
+                    <TextView
+                        style="@style/Vk.HomeCard.Title"
+                        android:text="@string/Home_QuickChat" />
+
+                    <TextView
+                        style="@style/Vk.HomeCard.Hint"
+                        android:text="@string/Home_LookLeft" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="@dimen/vk_badge"
+                    android:layout_height="@dimen/vk_badge"
+                    android:layout_gravity="top|start"
+                    android:layout_marginStart="@dimen/vk_home_card_pad"
+                    android:layout_marginTop="16dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_gaze_left" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/talkCard"
+                style="@style/Vk.HomeCard"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="@dimen/vk_half_gutter"
+                android:layout_weight="1"
+                android:contentDescription="@string/Home_Talk_Access">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="bottom"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/vk_home_card_pad"
+                    android:paddingEnd="@dimen/vk_home_card_pad"
+                    android:paddingBottom="18dp">
+
+                    <TextView
+                        style="@style/Vk.HomeCard.Title"
+                        android:text="@string/Home_Talk" />
+
+                    <TextView
+                        style="@style/Vk.HomeCard.Hint"
+                        android:text="@string/Home_LookRight" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="@dimen/vk_badge"
+                    android:layout_height="@dimen/vk_badge"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginEnd="@dimen/vk_home_card_pad"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_gaze_right" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <include layout="@layout/home_help_status" />
+    </LinearLayout>
+
+    <Space
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

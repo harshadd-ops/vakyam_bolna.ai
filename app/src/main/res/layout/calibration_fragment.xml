@@ -5,195 +5,210 @@
     android:id="@+id/calibrationModeFragment"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas"
+    android:background="@android:color/transparent"
+    android:paddingStart="24dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="16dp"
     tools:context="com.demo.opencv.calibration_display">
-
-    <ImageView
-        android:id="@+id/calibrationLeft"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.31"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.397"
-        tools:src="@tools:sample/avatars" />
-
-    <ImageView
-        android:id="@+id/calibrationRight"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.586"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.397"
-        tools:src="@tools:sample/avatars" />
-
-    <ImageView
-        android:id="@+id/calibrationUp"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.858"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.397"
-        tools:src="@tools:sample/avatars" />
-
-    <ImageView
-        android:id="@+id/calibrationRightUp"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.31"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.854"
-        tools:src="@tools:sample/avatars" />
-
-    <ImageView
-        android:id="@+id/calibrationLeftUp"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.028"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.858"
-        tools:src="@tools:sample/avatars" />
-
-    <ImageView
-        android:id="@+id/calibrationStraight"
-        android:layout_width="128dp"
-        android:layout_height="75dp"
-        android:layout_marginStart="16dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.397"
-        tools:src="@tools:sample/avatars" />
-
-    <Button
-        android:id="@+id/calibrationButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:backgroundTint="@color/vk_accent"
-        android:textColor="@color/vk_on_chrome"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="@dimen/vk_screen_margin"
-        android:minWidth="140dp"
-        android:text="@string/Calibration_Start"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-    <Button
-        android:id="@+id/switchEyesButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:backgroundTint="@color/vk_key_alt"
-        android:textColor="@color/vk_ink"
-        android:text="@string/Calibration_SwitchEyes"
-        android:layout_marginEnd="@dimen/vk_gutter"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="@id/calibrationButton"
-        app:layout_constraintEnd_toStartOf="@id/calibrationButton" />
-
-    <TextView
-        android:id="@+id/CalibrationDescription"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="16dp"
-        android:fontFamily="sans-serif"
-        android:lineSpacingMultiplier="1.15"
-        android:text="@string/Calibration_Description"
-        android:textAlignment="textStart"
-        android:textColor="@color/vk_ink_soft"
-        android:textSize="18sp"
-        android:visibility="visible"
-        android:layout_marginTop="16dp"
-        app:layout_constraintBottom_toTopOf="@id/calibrationButton"
-        app:layout_constraintEnd_toStartOf="@+id/calibrationSplit"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/calibrationInstruction"
-        app:layout_constraintVertical_bias="0" />
 
     <TextView
         android:id="@+id/calibrationInstruction"
-        android:layout_width="wrap_content"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center"
+        android:letterSpacing="-0.01"
         android:text="@string/Calibration_Title"
         android:textColor="@color/vk_ink"
-        android:fontFamily="sans-serif-medium"
         android:textSize="@dimen/vk_text_title"
-        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.038" />
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <TextView
+        android:id="@+id/calibrationStatus"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:textColor="@color/vk_ink_soft"
+        android:textSize="18sp"
+        android:visibility="invisible"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/calibrationInstruction"
+        tools:text="Hold your gaze steady."
+        tools:visibility="visible" />
 
     <ProgressBar
         android:id="@+id/calibrationHoldProgress"
         style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="300dp"
-        android:layout_height="12dp"
+        android:layout_width="280dp"
+        android:layout_height="4dp"
+        android:layout_marginTop="10dp"
         android:max="100"
         android:progress="0"
+        android:progressBackgroundTint="@color/vk_track"
+        android:progressTint="@color/vk_accent_blue"
         android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.15" />
+        app:layout_constraintTop_toBottomOf="@id/calibrationStatus" />
 
-    <TextView
-        android:id="@+id/calibrationStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:textColor="@color/vk_ink_soft"
-        android:textSize="18sp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="parent"
+    <LinearLayout
+        android:id="@+id/calibrationPreviews"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        android:gravity="center"
+        android:orientation="vertical"
+        app:layout_constraintBottom_toTopOf="@id/switchEyesButton"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="0.5"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="0.21" />
+        app:layout_constraintTop_toBottomOf="@id/calibrationHoldProgress">
 
-    <!-- Intro page: instructions on the left half, picture on the right half, above the start button -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationStraight"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationLeft"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationRight"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="horizontal">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationUp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationLeftUp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/calibrationRightUp"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_margin="6dp"
+                android:layout_weight="1"
+                android:background="@color/vk_surface"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/CalPreview"
+                app:strokeColor="@color/vk_hairline"
+                app:strokeWidth="0dp" />
+        </LinearLayout>
+    </LinearLayout>
+
     <androidx.constraintlayout.widget.Guideline
         android:id="@+id/calibrationSplit"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        app:layout_constraintGuide_percent="0.5" />
+        app:layout_constraintGuide_percent="0.52" />
+
+    <TextView
+        android:id="@+id/CalibrationDescription"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginEnd="20dp"
+        android:fontFamily="@font/inter"
+        android:gravity="center_vertical"
+        android:lineSpacingMultiplier="1.2"
+        android:text="@string/Calibration_Description"
+        android:textColor="@color/vk_ink_soft"
+        android:textSize="18sp"
+        app:layout_constraintBottom_toBottomOf="@id/calibrationPreviews"
+        app:layout_constraintEnd_toStartOf="@id/calibrationSplit"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/calibrationPreviews" />
 
     <ImageView
         android:id="@+id/CalibrationImage"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="12dp"
-        android:scaleType="fitStart"
+        android:scaleType="fitCenter"
         android:src="@drawable/calibration_image"
         android:visibility="invisible"
-        app:layout_constraintBottom_toTopOf="@id/calibrationButton"
+        app:layout_constraintBottom_toBottomOf="@id/calibrationPreviews"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/calibrationSplit"
-        app:layout_constraintTop_toBottomOf="@id/calibrationInstruction" />
+        app:layout_constraintStart_toEndOf="@id/calibrationSplit"
+        app:layout_constraintTop_toTopOf="@id/calibrationPreviews" />
+
+    <Button
+        android:id="@+id/switchEyesButton"
+        style="@style/Vk.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="12dp"
+        android:text="@string/Calibration_SwitchEyes"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@id/calibrationButton" />
+
+    <Button
+        android:id="@+id/calibrationButton"
+        style="@style/Vk.Button.Primary"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="148dp"
+        android:text="@string/Calibration_Start"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

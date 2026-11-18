@@ -59,7 +59,9 @@ class ModelGazeArbitrationTest {
 
     @Test
     fun testClosedEyesHeldIsDetected() {
-        assertEquals(listOf(5), hold(5, 900L))
+        // Entered when the eyes open again, so someone dozing off is never a selection
+        assertEquals(emptyList<Int>(), hold(5, 900L))
+        assertEquals(listOf(5), hold(0, 300L))
     }
 
     @Test

@@ -96,6 +96,59 @@ object BolnaCatalog {
     fun greeting(languageCode: String?, patientName: String): String =
         language(languageCode).greeting.replace("{name}", patientName)
 
+    /**
+     * First words of a call the patient started from Home to talk. Hindi and English are written out; the
+     * other languages use their greeting and leave the rest to the agent, which speaks the call language.
+     */
+    @JvmStatic
+    fun conversationOpening(languageCode: String?, patientName: String, listenerName: String): String {
+        val name = patientName.ifBlank { "Patient" }
+        val listener = listenerName.trim()
+        return when (language(languageCode).code) {
+            "hi" -> "नमस्ते${if (listener.isEmpty()) "" else " $listener जी"}, मैं Vakyam बोल रही हूँ, $name की ओर से। " +
+                "$name आपसे बात करना चाहते हैं। आप जो भी बोलेंगे, वह उनकी स्क्रीन पर दिखेगा, और मैं उनका जवाब आपको सुनाऊँगी। बोलिए।"
+            "en" -> "Hello${if (listener.isEmpty()) "" else " $listener"}, this is Vakyam calling for $name. " +
+                "$name would like to talk to you. Whatever you say will appear on their screen, and I will read their replies to you. Please go ahead."
+            else -> "${greeting(languageCode, name)} $name would like to talk to you."
+        }
+    }
+
+    /**
+     * First words of a call for help from Quick chat: who is calling, the patient's condition ([condition], already
+     * in the call language), and how soon the listener can come.
+     */
+    @JvmStatic
+    fun alertOpening(languageCode: String?, patientName: String, listenerName: String, condition: String): String {
+        val name = patientName.ifBlank { "Patient" }
+        val listener = listenerName.trim()
+        val said = condition.trim()
+        return when (language(languageCode).code) {
+            "hi" -> "नमस्ते${if (listener.isEmpty()) "" else " $listener जी"}, मैं Vakyam बोल रही हूँ, $name की ओर से। $said क्या आप आ सकते हैं? और कितने मिनट में?"
+            "en" -> "Hello${if (listener.isEmpty()) "" else " $listener"}, this is Vakyam calling for $name. $said Can you come, and in how many minutes?"
+            else -> "${greeting(languageCode, name)} $said"
+        }
+    }
+
+    /** What a talk call says when the live bridge is down and it goes out as a one-way message. */
+    @JvmStatic
+    fun talkRequest(languageCode: String?, patientName: String): String {
+        val name = patientName.ifBlank { "Patient" }
+        return when (language(languageCode).code) {
+            "hi" -> "$name आपसे बात करना चाहते हैं। कृपया उन्हें वापस फ़ोन कीजिए या मिलने आ जाइए।"
+            else -> "$name would like to talk to you. Please call back or come to see them."
+        }
+    }
+
+    /** Spoken while `report_eta_to_vakyam` puts the listener's answer on the patient's screen. */
+    @JvmStatic
+    fun etaThanks(languageCode: String?, patientName: String): String {
+        val name = patientName.ifBlank { "Patient" }
+        return when (language(languageCode).code) {
+            "hi" -> "धन्यवाद, मैं $name को अभी बता देती हूँ।"
+            else -> "Thank you, I will let $name know right away."
+        }
+    }
+
     /** Spoken via Bolna's `pre_call_message` as soon as `send_context_to_vakyam` is invoked on a live call. */
     @JvmStatic
     @JvmOverloads

@@ -139,12 +139,12 @@ class ContextWordPredictionTest {
             m.openFinished()
             assertTrue(m.keyboardData.finished)
 
-            // Even if Sentence is stuck at "Generating...", callViaBolna resolves to fallback, completes live turn, and auto-dismisses Finish screen
-            m.callViaBolna()
+            // Even if Sentence is stuck at "Generating...", replying resolves to fallback, completes live turn, and auto-dismisses Finish screen
+            m.utterText()
             assertFalse("Generating... must never be left or sent", m.current.Sentence == "Generating...")
             assertEquals("Mujhe roti chahiye.", m.current.Sentence)
             assertFalse("Pending live turn must be completed", bolna.hasPendingLiveTurn())
-            assertFalse("Finish screen must auto-dismiss after live call reply via callViaBolna", m.keyboardData.finished)
+            assertFalse("Finish screen must auto-dismiss after live call reply", m.keyboardData.finished)
             assertEquals(false, lastFinishedFlag)
             assertEquals("replied-live", bolna.lastCallResult?.status)
 

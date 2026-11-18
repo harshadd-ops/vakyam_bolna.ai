@@ -19,8 +19,11 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.graphics.Typeface;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.PopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -38,7 +41,9 @@ import androidx.camera.core.ImageProxy;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
-import androidx.core.graphics.ColorUtils;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -58,11 +63,16 @@ import com.demo.opencv.fragments.text_mode_display;
 import com.demo.opencv.metrics.TrialResult;
 import com.demo.opencv.metrics.TypingTest;
 import com.demo.opencv.metrics.TypingTrial;
+import com.demo.opencv.calls.PatientCalls;
 import com.demo.opencv.other.ClinicalData;
+import com.demo.opencv.other.SpeechService;
+import com.demo.opencv.rest.RestController;
+import com.demo.opencv.sensors.FrameRateGovernor;
 import com.demo.opencv.sensors.SensorBanner;
 import com.demo.opencv.sensors.SensorHealthController;
 import com.demo.opencv.sensors.SensorHealthSnapshot;
 import com.demo.opencv.sensors.SensorSimulation;
+import com.demo.opencv.textEntry.HinglishDetector;
 import com.demo.opencv.vision.DetectionOutput;
 import com.demo.opencv.vision.ImageFormatUtils;
 import com.demo.opencv.vision.Model;
@@ -75,6 +85,8 @@ import org.json.JSONException;
 import org.opencv.core.Mat;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
@@ -84,7 +96,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends AppCompatActivity
         implements ContractInterface.View, calibration_display.OnButtonClickListener,
         text_mode_display.TextModeListener,
-        quick_chat_display.QuickChatListener, dev_mode_display.SensorTestHost
+        quick_chat_display.QuickChatListener, dev_mode_display.SensorTestHost,
+        home_page_display.HomeActions
 
 {
 
@@ -106,8 +119,7 @@ public class MainActivity extends AppCompatActivity
     @Nullable private PopupWindow sensorMessage;
     private static final long SENSOR_MESSAGE_MS = 6000;
     private final Runnable dismissSensorMessageTask = this::dismissSensorMessage;
-    private View warmTintOverlay, ringLightOverlay;
-    private static final int WARM_TINT_RGB = 0xFFFF9329;
+    private View ringLightOverlay;
     private static final long RING_FADE_MS = 800;
     private static final int LOW_LIGHT_MIN_FPS = 15;
     private ProcessCameraProvider cameraProvider;
@@ -115,6 +127,10 @@ public class MainActivity extends AppCompatActivity
     private boolean lowLightCamera = false;
 
     private volatile YesNoController yesNo;
+    private volatile PatientCalls calls;
+    private volatile RestController rest;
+    private boolean ringWanted = false; // what the light sensor asked for; held back while the patient rests
+    private static final long LONG_REST_MS = 10 * 60_000L; // after this, start again from Home with an empty text box
     private View bolnaCallBar;
     private TextView bolnaCallText;
     private Button bolnaCallAction;
@@ -133,6 +149,92 @@ public class MainActivity extends AppCompatActivity
         }
     };
 
+    private ImageButton homeChromeButton;
+    private ImageButton settingsButton;
+    private TextView modeTitle;
+    private TextView tabQuick;
+    private TextView tabTalk;
+    private TextView tabCalibrate;
+    private View chromeDivider;
+    @Nullable private PopupWindow caregiverSheet;
+    // Longer than a blink (under 400ms) and longer than the keyboard's closed-eye selection (450ms).
+    // Short of a 5-second forced closure, which loses the eyes to the camera and tires the lids.
+    // Opening the eyes before this finishes cancels it.
+    private static final long HOME_CALIBRATE_HOLD_MS = 1800L;
+    private long homeCloseStartedAt = 0L;
+    private boolean homeCloseFired = false;
+    private int lastHomeAim = Integer.MIN_VALUE;
+    private final Runnable restoreCalibrateLabel = () -> {
+        if (tabCalibrate != null) tabCalibrate.setText(R.string.Calibration_TopBarTitle);
+    };
+    private int shownAim = 0;
+    private long shownAimAt = 0L;
+    private int lastClosePercent = Integer.MIN_VALUE;
+
+    private final RestController.Host restHost = new RestController.Host() {
+        @Nullable @Override public FrameRateGovernor frameGovernor() {
+            SensorHealthController sensors = sensorController;
+            return sensors != null ? sensors.getFrameGovernor() : null;
+        }
+
+        @Override public void onRestStarted() {
+            if (yesNo != null) yesNo.close();
+            if (calls != null) calls.onRestStarted();
+            if (caregiverSheet != null && caregiverSheet.isShowing()) caregiverSheet.dismiss();
+            dismissSensorMessage();
+            showRingOverlay(false);
+        }
+
+        @Override public void onAwake(long restedMs) {
+            if (calls != null) calls.onAwake();
+            setRingLight(ringWanted);
+            if (restedMs >= LONG_REST_MS) {
+                presenter.clearText();
+                if (!"Home".equals(presenter.getMode())) openHome();
+            }
+        }
+
+        @Override public void onPhoneMoved() {
+            String name = ((UserDataManager) getApplication()).getBolnaPatientName();
+            SpeechService.get(MainActivity.this).speak(getString(R.string.Rest_PhoneMoved, name), null, SpeechService.Priority.ALERT);
+        }
+    };
+
+    private final PatientCalls.Host callsHost = new PatientCalls.Host() {
+        @Override public void openTalkForReply(@NonNull String said) {
+            if (!"Text".equals(presenter.getMode())) openTextEntry();
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                presenter.clearText();
+                presenter.onCallerMessage(said);
+            });
+        }
+
+        @Override public void goHome() {
+            if (!"Home".equals(presenter.getMode())) openHome();
+        }
+
+        @Override public void showNotice(@NonNull String text, boolean urgent) {
+            showCallBar(text, urgent, false);
+        }
+
+        @Nullable @Override public String currentMode() {
+            return presenter.getMode();
+        }
+
+        @Override public boolean isResting() {
+            RestController r = rest;
+            return r != null && r.isResting();
+        }
+    };
+
+    private void updateRestAllowed(String mode) {
+        RestController r = rest;
+        if (r == null) return;
+        boolean patientScreen = "Home".equals(mode) || "QuickChat".equals(mode) || "Text".equals(mode);
+        r.setAllowed(patientScreen && !TypingTest.isActive());
+    }
+
     private final SensorHealthController.Listener sensorListener = new SensorHealthController.Listener() {
         @Override public void onBannerChanged(@Nullable SensorBanner banner) {
             shownSensorBanner = banner;
@@ -143,15 +245,16 @@ public class MainActivity extends AppCompatActivity
             sensorBanner.setContentDescription(getString(banner.getLabelRes()));
             sensorBanner.setCompoundDrawablesRelativeWithIntrinsicBounds(banner.getIconRes(), 0, 0, 0);
             sensorBanner.setBackgroundResource(banner.getUrgent() ? R.drawable.bg_status_chip_urgent : R.drawable.bg_status_chip);
-            TextViewCompat.setCompoundDrawableTintList(sensorBanner, ColorStateList.valueOf(banner.getUrgent()
-                    ? ContextCompat.getColor(MainActivity.this, R.color.vk_on_emergency)
-                    : ContextCompat.getColor(MainActivity.this, R.color.vk_key_selecting)));
+            int bannerInk = ContextCompat.getColor(MainActivity.this, banner.getUrgent()
+                    ? R.color.vk_on_emergency : R.color.vk_ink);
+            sensorBanner.setTextColor(bannerInk);
+            TextViewCompat.setCompoundDrawableTintList(sensorBanner, ColorStateList.valueOf(bannerInk));
             sensorBanner.setVisibility(View.VISIBLE);
             // Explain once when it first appears, then stay out of the way as a chip.
             sensorBanner.post(MainActivity.this::showSensorMessage);
         }
         @Override public void onWarmTintChanged(float alpha) {
-            warmTintOverlay.setBackgroundColor(ColorUtils.setAlphaComponent(WARM_TINT_RGB, Math.round(alpha * 255)));
+            // Heat still slows the camera. It no longer paints the screen or says the phone is warm.
         }
         @Override public void onRingLightChanged(boolean on) {
             setRingLight(on);
@@ -169,6 +272,8 @@ public class MainActivity extends AppCompatActivity
         userDataManager.getSettings();
         setLocale(userDataManager.getLanguage());
         setContentView(R.layout.activity_main);
+        applySystemBars();
+        VakyamStartupSplashView.attachIfFirstLaunch(this);
         // The screen timing out would pause the camera, and with it every eye input.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         // instantiating object of Presenter Interface
@@ -198,11 +303,12 @@ public class MainActivity extends AppCompatActivity
                 sensorBanner.post(() -> setSensorChipCompact(true));
             }
         });
-        warmTintOverlay = findViewById(R.id.warmTintOverlay);
         ringLightOverlay = findViewById(R.id.ringLightOverlay);
         sensorController = new SensorHealthController(this, presenter, sensorListener);
 
         yesNo = new YesNoController(this, presenter);
+        calls = new PatientCalls(this, presenter, yesNo, callsHost);
+        rest = new RestController(this, presenter, restHost); // last: the rest screen covers everything
         bolnaCallBar = findViewById(R.id.bolnaCallBar);
         bolnaCallText = findViewById(R.id.bolnaCallText);
         bolnaCallAction = findViewById(R.id.bolnaCallAction);
@@ -222,56 +328,28 @@ public class MainActivity extends AppCompatActivity
         findViewById(R.id.typingTestClose).setOnClickListener(v -> TypingTest.clear());
         TypingTest.addListener(typingTestListener);
 
-        // home page set up
-        TextView devButton, textButton, calibrateButton, clinicianButton, quickChatButton;
-        devButton = findViewById(R.id.devModeButton);
-        textButton = findViewById(R.id.textModeButton);
-        calibrateButton =  findViewById(R.id.calibrateButton);
-        clinicianButton = findViewById(R.id.clinicianModeButton);
-        quickChatButton = findViewById(R.id.quickChatButton);
-
         fragmentManager = getSupportFragmentManager();
-
-        openHome();
-        findViewById(R.id.brandTitle).setOnClickListener(v -> {
+        homeChromeButton = findViewById(R.id.homeChromeButton);
+        settingsButton = findViewById(R.id.settingsButton);
+        modeTitle = findViewById(R.id.modeTitle);
+        tabQuick = findViewById(R.id.tabQuick);
+        tabTalk = findViewById(R.id.tabTalk);
+        tabCalibrate = findViewById(R.id.tabCalibrate);
+        chromeDivider = findViewById(R.id.chromeDivider);
+        homeChromeButton.setOnClickListener(v -> {
             if (!Objects.equals(presenter.getMode(), "Home")) {
                 setLocale(userDataManager.getLanguage());
                 openHome();
             }
         });
-        clinicianButton.setOnClickListener(v -> {
-            if (!Objects.equals(presenter.getMode(), "Clinician")) {
-                setLocale(userDataManager.getLanguage());
-                openClinician();
-            }
-        });
-        devButton.setOnClickListener(v -> {
-                if (!Objects.equals(presenter.getMode(), "Dev")) {
-                    setLocale(userDataManager.getLanguage());
-                    openSettings();
-                }
-            }
-        );
-        textButton.setOnClickListener(v -> {
-            if (!Objects.equals(presenter.getMode(), "Text")) {
-                setLocale(userDataManager.getLanguage());
-                openTextEntry();
-            }
-        });
-        calibrateButton.setOnClickListener(v -> {
-            if (!Objects.equals(presenter.getMode(), "Calibration")) {
-                setLocale(userDataManager.getLanguage());
-                openCalibration();
-            }
-        });
-        quickChatButton.setOnClickListener(v -> {
-            if (!Objects.equals(presenter.getMode(), "QuickChat")) {
-                setLocale(userDataManager.getLanguage());
-                openQuickChat();
-            }
-        });
-        findViewById(R.id.blinkKeyboardButton).setOnClickListener(v -> BlinkKeyboard.open(this,
-                word -> Toast.makeText(getApplicationContext(), "Spelled: " + word, Toast.LENGTH_LONG).show()));
+        modeTitle.setOnClickListener(v -> homeChromeButton.performClick());
+        tabQuick.setOnClickListener(v -> { if (!"QuickChat".equals(presenter.getMode())) openQuickChat(); });
+        tabTalk.setOnClickListener(v -> { if (!"Text".equals(presenter.getMode())) openTextEntry(); });
+        tabCalibrate.setOnClickListener(v -> { if (!"Calibration".equals(presenter.getMode())) openCalibration(); });
+        settingsButton.setOnClickListener(v -> showCaregiverSheet());
+
+        if (savedInstanceState == null) openHome();
+        else restoreMode(savedInstanceState.getString("vk_mode"));
     }
 
     private void setSensorChipCompact(boolean compact) {
@@ -313,12 +391,94 @@ public class MainActivity extends AppCompatActivity
         if (popup != null && popup.isShowing()) popup.dismiss();
     }
 
-    private void selectTopTab(int tabId) {
-        ViewGroup bar = findViewById(R.id.topTabBar);
-        for (int i = 0; i < bar.getChildCount(); i++) {
-            View tab = bar.getChildAt(i);
-            tab.setSelected(tab.getId() == tabId);
+    private void applyChrome(String mode) {
+        updateRestAllowed(mode);
+        if (modeTitle == null) return;
+        boolean home = "Home".equals(mode);
+        int feature = home ? View.GONE : View.VISIBLE;
+        if (homeChromeButton != null) homeChromeButton.setVisibility(feature);
+        if (tabQuick != null) tabQuick.setVisibility(feature);
+        if (tabTalk != null) tabTalk.setVisibility(feature);
+        if (tabCalibrate != null) tabCalibrate.setVisibility(View.VISIBLE);
+        modeTitle.setText(R.string.Home_Logo);
+        if (chromeDivider != null) chromeDivider.setVisibility(View.GONE);
+        selectTab(tabQuick, "QuickChat".equals(mode));
+        selectTab(tabTalk, "Text".equals(mode));
+        selectTab(tabCalibrate, "Calibration".equals(mode));
+    }
+
+    private void selectTab(TextView tab, boolean on) {
+        if (tab != null) tab.setSelected(on);
+    }
+
+    private void restoreMode(@Nullable String mode) {
+        if ("Text".equals(mode)) openTextEntry();
+        else if ("QuickChat".equals(mode)) openQuickChat();
+        else if ("Calibration".equals(mode)) openCalibration();
+        else if ("Clinician".equals(mode)) openClinician();
+        else if ("Dev".equals(mode)) openSettings();
+        else openHome();
+    }
+
+    private void applySystemBars() {
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(true);
+        bars.setAppearanceLightNavigationBars(true);
+    }
+
+    private void showCaregiverSheet() {
+        if (caregiverSheet != null && caregiverSheet.isShowing()) {
+            caregiverSheet.dismiss();
+            return;
         }
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackgroundResource(R.drawable.bg_card);
+        sheet.setClipToOutline(true); // row ripples follow the card's corners
+        int pad = Math.round(6 * density);
+        sheet.setPadding(pad, pad, pad, pad);
+        sheet.addView(caregiverRow(R.string.Settings_SpellKeyboard, this::openSpell));
+        sheet.addView(caregiverRow(R.string.Clinician_TopBarTitle, () -> {
+            if (!Objects.equals(presenter.getMode(), "Clinician")) {
+                setLocale(((UserDataManager) getApplication()).getLanguage());
+                openClinician();
+            }
+        }));
+        sheet.addView(caregiverRow(R.string.Settings_Title, () -> {
+            if (!Objects.equals(presenter.getMode(), "Dev")) {
+                setLocale(((UserDataManager) getApplication()).getLanguage());
+                openSettings();
+            }
+        }));
+        PopupWindow popup = new PopupWindow(sheet, Math.round(232 * density), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        popup.setElevation(6 * density);
+        popup.setOutsideTouchable(true);
+        popup.setOnDismissListener(() -> { if (caregiverSheet == popup) caregiverSheet = null; });
+        caregiverSheet = popup;
+        popup.showAsDropDown(settingsButton, 0, Math.round(4 * density), Gravity.END);
+    }
+
+    private TextView caregiverRow(int label, Runnable action) {
+        float density = getResources().getDisplayMetrics().density;
+        TextView row = new TextView(this);
+        row.setText(label);
+        row.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        Typeface inter = ResourcesCompat.getFont(this, R.font.inter_medium);
+        row.setTypeface(inter != null ? inter : Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        row.setTextColor(ContextCompat.getColor(this, R.color.vk_ink));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinHeight(Math.round(56 * density));
+        int pad = Math.round(16 * density);
+        row.setPadding(pad, 0, pad, 0);
+        TypedValue background = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, background, true);
+        row.setBackgroundResource(background.resourceId);
+        row.setOnClickListener(v -> {
+            if (caregiverSheet != null) caregiverSheet.dismiss();
+            action.run();
+        });
+        return row;
     }
 
     private void setLocale(String language) {
@@ -356,8 +516,22 @@ public class MainActivity extends AppCompatActivity
             boolean eyesClosed = faceVisible && eyeClosure.update(detection.eyeAspectRatio, detection.eyeOpenProbability);
             SensorHealthController sensors = sensorController;
             if (sensors != null) sensors.onEyeSample(faceVisible, eyesClosed);
+            RestController resting = rest;
+            if (resting != null) {
+                resting.onSample(faceVisible, eyesClosed, detection.phoneShaking, detection.gestureOutput,
+                        presenter.isCalibratedInSession(), SystemClock.elapsedRealtime());
+            }
+            PatientCalls callScreens = calls;
+            if (callScreens != null) {
+                callScreens.getCaption().onEyeSample(faceVisible, eyesClosed, SystemClock.elapsedRealtime());
+            }
+            // The Yes/No screen first, then the call screen: each ignores gestures while the other is up.
             YesNoController ask = yesNo;
             if (ask != null && presenter.isCalibratedInSession()) ask.onGesture(detection.gestureOutput);
+            if (callScreens != null && presenter.isCalibratedInSession() && (ask == null || !ask.isOpen())) {
+                callScreens.onGesture(detection.gestureOutput);
+            }
+            trackHomeGaze(detection, eyesClosed);
         }
         Runnable myRunnable = () -> viewModel.selectItem(appLiveData);
         mainHandler.post(myRunnable);
@@ -368,7 +542,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("Home");
-            selectTopTab(R.id.brandTitle);
+            applyChrome("Home");
             fragmentManager.beginTransaction()
                     .replace(R.id.fragmentContainerView, home_page_display.class, null)
                     .setReorderingAllowed(true)
@@ -382,7 +556,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("Text");
-            selectTopTab(R.id.textModeButton);
+            applyChrome("Text");
             Fragment textFragment = text_mode_display.newInstance();
             fragmentManager.beginTransaction()
                     .replace(R.id.fragmentContainerView, textFragment)
@@ -397,7 +571,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("Calibration");
-            selectTopTab(R.id.calibrateButton);
+            applyChrome("Calibration");
             fragmentManager.beginTransaction()
                     .replace(R.id.fragmentContainerView, calibration_display.class, null)
                     .setReorderingAllowed(true)
@@ -411,7 +585,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("Dev");
-            selectTopTab(R.id.devModeButton);
+            applyChrome("Dev");
             Fragment devFragment = dev_mode_display.newInstance();
             fragmentManager.beginTransaction()
                     .replace(R.id.fragmentContainerView, devFragment)
@@ -426,7 +600,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("QuickChat");
-            selectTopTab(R.id.quickChatButton);
+            applyChrome("QuickChat");
             fragmentManager.beginTransaction()
                     .replace(R.id.fragmentContainerView, quick_chat_display.class, null)
                     .setReorderingAllowed(true)
@@ -440,7 +614,7 @@ public class MainActivity extends AppCompatActivity
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed()) return;
             presenter.setMode("Clinician");
-            selectTopTab(R.id.clinicianModeButton);
+            applyChrome("Clinician");
             ClinicalData clinicalData = presenter.getClinicalData();
             Fragment calibrationFragment = clinician_mode_display.newInstance(clinicalData);
             fragmentManager.beginTransaction()
@@ -460,9 +634,39 @@ public class MainActivity extends AppCompatActivity
         BolnaManager.getInstance().startInboundMonitor(this); // only when turned on in Settings
         BolnaManager.getInstance().startLiveBridge(this);
         renderTypingTest(); // a test may have been armed or finished while the blink keyboard was open
+        if (calls != null) calls.onResume();
+        SpeechService.get(this).setDefaultLanguage(((UserDataManager) getApplication()).getLanguage());
+        mainHandler.removeCallbacks(prefetchSpeech);
+        mainHandler.postDelayed(prefetchSpeech, PREFETCH_DELAY_MS);
+    }
+
+    private static final long PREFETCH_DELAY_MS = 8_000L; // after the camera and models have settled
+    private final Runnable prefetchSpeech = this::prefetchSpeech;
+
+    /** The sentences said most often get the natural voice ready in advance, so they play at once and offline. */
+    private void prefetchSpeech() {
+        if (isFinishing() || isDestroyed()) return;
+        String language = ((UserDataManager) getApplication()).getLanguage();
+        HinglishDetector detector = HinglishDetector.get(this);
+        String last = HinglishDetector.lastSpoken(this);
+        List<kotlin.Pair<String, String>> sentences = new ArrayList<>();
+        for (int category = 1; category <= 5; category++) {
+            for (int n = 1; n <= 5; n++) {
+                int id = getResources().getIdentifier("QuickChat_Category" + category + "_" + n, "string", getPackageName());
+                if (id == 0) continue;
+                String phrase = getString(id);
+                sentences.add(new kotlin.Pair<>(phrase, detector.resolveText(language, phrase, last)));
+            }
+        }
+        for (int id : new int[]{R.string.YesNo_Yes, R.string.YesNo_No}) {
+            String word = getString(id);
+            sentences.add(new kotlin.Pair<>(word, detector.resolveText(language, word, last)));
+        }
+        SpeechService.get(this).prefetch(sentences);
     }
 
     private void renderTypingTest() {
+        if (presenter != null) updateRestAllowed(presenter.getMode()); // a timed test must not dim mid-sentence
         if (typingTestBar == null) return;
         mainHandler.removeCallbacks(typingTestClock);
         TypingTrial trial = TypingTest.getTrial();
@@ -489,8 +693,11 @@ public class MainActivity extends AppCompatActivity
         if (sensorController != null) sensorController.stop();
         BolnaManager.getInstance().stopInboundMonitor();
         if (yesNo != null) yesNo.close();
+        if (calls != null) calls.onPause();
         mainHandler.removeCallbacks(typingTestClock);
+        mainHandler.removeCallbacks(prefetchSpeech);
         dismissSensorMessage();
+        if (caregiverSheet != null && caregiverSheet.isShowing()) caregiverSheet.dismiss();
         super.onPause();
     }
 
@@ -500,6 +707,7 @@ public class MainActivity extends AppCompatActivity
         if (sensorController != null) sensorController.release();
         TypingTest.removeListener(typingTestListener);
         BolnaManager.getInstance().removeListener(bolnaListener);
+        if (calls != null) calls.release();
         BolnaManager.getInstance().stopLiveBridge();
         mainHandler.removeCallbacks(typingTestClock);
         mainHandler.removeCallbacks(hideCallBar);
@@ -583,20 +791,16 @@ public class MainActivity extends AppCompatActivity
     }
 
     private void setRingLight(boolean on) {
-        ringLightOverlay.animate().cancel();
-        if (on) {
-            ringLightOverlay.setAlpha(0f);
-            ringLightOverlay.setVisibility(View.VISIBLE);
-            ringLightOverlay.animate().alpha(1f).setDuration(RING_FADE_MS).start();
-        } else {
-            ringLightOverlay.animate().alpha(0f).setDuration(RING_FADE_MS)
-                    .withEndAction(() -> ringLightOverlay.setVisibility(View.GONE)).start();
+        ringWanted = on;
+        RestController r = rest;
+        if (r == null || !r.isResting()) { // resting has its own dim warm frame and brightness
+            showRingOverlay(on);
+            // Auto-brightness dims the screen in a dark room, which would make the ring useless.
+            WindowManager.LayoutParams params = getWindow().getAttributes();
+            params.screenBrightness = on ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
+                    : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+            getWindow().setAttributes(params);
         }
-        // Auto-brightness dims the screen in a dark room, which would make the ring useless.
-        WindowManager.LayoutParams params = getWindow().getAttributes();
-        params.screenBrightness = on ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_FULL
-                : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-        getWindow().setAttributes(params);
 
         if (lowLightCamera != on) {
             lowLightCamera = on;
@@ -604,6 +808,18 @@ public class MainActivity extends AppCompatActivity
                 cameraProvider.unbind(boundAnalysis);
                 bindCamera(cameraProvider);
             }
+        }
+    }
+
+    private void showRingOverlay(boolean on) {
+        ringLightOverlay.animate().cancel();
+        if (on) {
+            ringLightOverlay.setAlpha(0f);
+            ringLightOverlay.setVisibility(View.VISIBLE);
+            ringLightOverlay.animate().alpha(1f).setDuration(RING_FADE_MS).start();
+        } else if (ringLightOverlay.getVisibility() == View.VISIBLE) {
+            ringLightOverlay.animate().alpha(0f).setDuration(RING_FADE_MS)
+                    .withEndAction(() -> ringLightOverlay.setVisibility(View.GONE)).start();
         }
     }
 
@@ -664,11 +880,23 @@ public class MainActivity extends AppCompatActivity
         onSentenceForPatient(context);
     }
 
-    /** A yes/no question put to the patient in Type is answered on the Yes / No screen instead of by spelling. */
+    /**
+     * What someone in the room said into the microphone (or typed) shows in large text first. Then a yes/no
+     * question is answered on the Yes / No screen, anything else on the Talk keyboard behind it.
+     */
     @Override
     public void onSentenceForPatient(String sentence) {
         if (sentence == null || sentence.trim().isEmpty()) return;
         String q = sentence.trim();
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            PatientCalls c = calls;
+            if (c == null) { routeHeardSentence(q); return; }
+            c.getCaption().show(getString(R.string.Caption_Heard), q, () -> routeHeardSentence(q));
+        });
+    }
+
+    private void routeHeardSentence(String q) {
         if (YesNoQuestion.isYesNo(q)) {
             openYesNoIfInTextMode(q);
             return;
@@ -720,53 +948,25 @@ public class MainActivity extends AppCompatActivity
         });
     }
 
-    /** Main thread: every step of a Bolna call, outbound or inbound. */
+    /**
+     * Main thread: every step of a Bolna call, outbound or inbound. What the other person says on a live call,
+     * and the call screen of a talk call, belong to {@link PatientCalls}; this keeps the call bar and the
+     * caregiver's post-call question.
+     */
     private void onBolnaUpdate(BolnaManager.CallUpdate update) {
         if (isFinishing() || isDestroyed()) return;
-        boolean sos = update.getKind() == BolnaPayloads.CallKind.SOS;
-        String who = update.getInbound() ? getString(R.string.Bolna_Incoming)
-                : sos ? getString(R.string.Bolna_SosCall) : getString(R.string.Bolna_Call);
-        String text = (update.getSimulated() ? getString(R.string.Bolna_Simulated) + " · " : "") + who + " · " + update.getMessage();
-        showCallBar(text, sos || update.getPhase() == BolnaManager.Phase.FAILED, update.getPhase().getLive());
-
         String liveQuestion = update.getLiveQuestionForPatient();
-        if (liveQuestion != null && !liveQuestion.trim().isEmpty()) {
-            String q = liveQuestion.trim();
-            if (!Objects.equals(presenter.getMode(), "Text")) {
-                openTextEntry();
-            }
-            mainHandler.post(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                presenter.clearText();
-                presenter.onCallerMessage(q);
-                presenter.speakCaregiverMessage(q);
-                if (YesNoQuestion.isLiveYesNo(q, update.getLiveQuestionType())) {
-                    if (yesNo != null) {
-                        yesNo.open(q, answer ->
-                                BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
-                    }
-                } else {
-                    if (yesNo != null && yesNo.isOpen()) {
-                        yesNo.close();
-                    }
-                    if (!YesNoQuestion.hasOpenQuestionWordOrChoice(q)) {
-                        GemmaManager.getInstance().checkYesNoQuestion(q, isYesNo -> {
-                            if (!isYesNo) return;
-                            runOnUiThread(() -> {
-                                if (isFinishing() || isDestroyed() || yesNo == null) return;
-                                if (BolnaManager.getInstance().hasPendingLiveTurn()) {
-                                    yesNo.open(q, answer ->
-                                            BolnaManager.getInstance().completeLiveTurnYesNo(q, answer == Answer.YES));
-                                }
-                            });
-                        });
-                    }
-                }
-            });
-            return;
+        if (liveQuestion != null && !liveQuestion.trim().isEmpty()) return;
+        boolean owned = calls != null && calls.ownsCall(update);
+        if (!owned) {
+            boolean sos = update.getKind() == BolnaPayloads.CallKind.SOS;
+            String who = update.getInbound() ? getString(R.string.Bolna_Incoming)
+                    : sos ? getString(R.string.Bolna_SosCall) : getString(R.string.Bolna_Call);
+            String text = (update.getSimulated() ? getString(R.string.Bolna_Simulated) + " · " : "") + who + " · " + update.getMessage();
+            showCallBar(text, sos || update.getPhase() == BolnaManager.Phase.FAILED, update.getPhase().getLive());
         }
 
-        if (!update.getFinished()) return;
+        if (!update.getFinished() || owned) return;
 
         String question = update.getQuestionForPatient();
         if (question != null && yesNo != null) {
@@ -780,7 +980,10 @@ public class MainActivity extends AppCompatActivity
         if (bolnaCallBar == null) return;
         mainHandler.removeCallbacks(hideCallBar);
         bolnaCallText.setText(text);
+        int barInk = ContextCompat.getColor(this, urgent ? R.color.vk_on_emergency : R.color.vk_on_chrome);
         bolnaCallBar.setBackgroundColor(ContextCompat.getColor(this, urgent ? R.color.vk_emergency : R.color.vk_accent));
+        bolnaCallText.setTextColor(barInk);
+        bolnaCallAction.setTextColor(barInk);
         bolnaCallAction.setText(live ? R.string.Bolna_Stop : R.string.Bolna_Close);
         bolnaCallBar.setVisibility(View.VISIBLE);
         if (!live) mainHandler.postDelayed(hideCallBar, CALL_BAR_LINGER_MS);
@@ -794,5 +997,152 @@ public class MainActivity extends AppCompatActivity
     @Override
     public void onQuickChatButtonContentChanged(String newText) {
 
+    }
+
+    @Override
+    public void openSpell() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            BlinkKeyboard.open(this, word ->
+                    Toast.makeText(getApplicationContext(), "Spelled: " + word, Toast.LENGTH_LONG).show());
+        });
+    }
+
+    @Override
+    public void onHomeNeedsCalibration() {
+        mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed() || fragmentManager == null) return;
+            Fragment current = fragmentManager.findFragmentById(R.id.fragmentContainerView);
+            if (tabCalibrate != null) {
+                tabCalibrate.setText(R.string.Home_CalibrateFirst);
+                tabCalibrate.removeCallbacks(restoreCalibrateLabel);
+                tabCalibrate.postDelayed(restoreCalibrateLabel, 1600L);
+            }
+        });
+    }
+
+    @Override
+    public void onHomeQuickChat() {
+        if (!Objects.equals(presenter.getMode(), "QuickChat")) {
+            setLocale(((UserDataManager) getApplication()).getLanguage());
+            openQuickChat();
+        }
+    }
+
+    @Override
+    public void onHomeTalk() {
+        if (!Objects.equals(presenter.getMode(), "Text")) {
+            setLocale(((UserDataManager) getApplication()).getLanguage());
+            openTextEntry();
+        }
+    }
+
+    @Override
+    public void onHomeCalibrate() {
+        if (!Objects.equals(presenter.getMode(), "Calibration")) {
+            setLocale(((UserDataManager) getApplication()).getLanguage());
+            openCalibration();
+        }
+    }
+
+    @Override
+    public void onHomeCall() {
+        openCallChooser();
+    }
+
+    @Override
+    public void openCallChooser() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || calls == null) return;
+            calls.openChooser();
+        });
+    }
+
+    @Override
+    public void onMicError(boolean recognitionUnavailable) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            String text = getString(recognitionUnavailable ? R.string.Talk_MicOffline : R.string.Talk_MicError);
+            showCallBar(text, false, false);
+            SpeechService.get(this).speak(text, null, SpeechService.Priority.NORMAL);
+        });
+    }
+
+    @Override
+    public void onDistressPhrase(int category, int index) {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || calls == null) return;
+            calls.onDistress(category, index);
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (presenter != null) outState.putString("vk_mode", presenter.getMode());
+    }
+
+    /**
+     * Calibrate on the home screen is a held eye closure, not a look at the centre.
+     * The centre is where the eyes rest, so a tile there would open by accident.
+     */
+    private void trackHomeGaze(@NonNull DetectionOutput detection, boolean eyesClosed) {
+        if (presenter == null) return;
+        boolean home = "Home".equals(presenter.getMode())
+                && !presenter.isGazeInputPaused()
+                && !VakyamStartupSplashView.isRunning();
+        long now = SystemClock.elapsedRealtime();
+        boolean fire = false;
+        int percent = 0;
+        if (!home) {
+            homeCloseStartedAt = 0L;
+            homeCloseFired = false;
+        } else if (eyesClosed) {
+            homeCloseStartedAt = 0L;
+            homeCloseFired = false;
+        } else {
+            homeCloseStartedAt = 0L;
+            homeCloseFired = false;
+        }
+        int aim = 0;
+        if (detection.AnalyzedData != null && detection.AnalyzedData.Success) {
+            aim = detection.AnalyzedData.GazeType;
+        }
+        if (eyesClosed) aim = 5;
+        if (aim == 0 && detection.gestureOutput != 0) aim = detection.gestureOutput;
+        if (aim != 0) {
+            shownAim = aim;
+            shownAimAt = now;
+        } else if (now - shownAimAt < 400L) {
+            aim = shownAim;
+        }
+        if (!home) {
+            homeCloseStartedAt = 0L;
+            homeCloseFired = false;
+            fire = false;
+            percent = 0;
+        }
+        if (!fire && aim == lastHomeAim && percent == lastClosePercent) return;
+        lastHomeAim = aim;
+        lastClosePercent = percent;
+        int aimPosted = aim;
+        int percentPosted = percent;
+        boolean firePosted = fire;
+        mainHandler.post(() -> {
+            if (isFinishing() || isDestroyed() || fragmentManager == null) return;
+            if (calls != null) calls.setAim(aimPosted);
+            Fragment current = fragmentManager.findFragmentById(R.id.fragmentContainerView);
+            if (current instanceof home_page_display) {
+                ((home_page_display) current).setAim(aimPosted, percentPosted);
+            } else if (current instanceof com.demo.opencv.fragments.quick_chat_display) {
+                ((com.demo.opencv.fragments.quick_chat_display) current).setAim(aimPosted);
+            } else if (current instanceof com.demo.opencv.fragments.text_mode_display) {
+                ((com.demo.opencv.fragments.text_mode_display) current).setAim(aimPosted);
+            }
+            if (firePosted && presenter != null && "Home".equals(presenter.getMode())) {
+                presenter.noteSelection();
+                openCalibration();
+            }
+        });
     }
 }

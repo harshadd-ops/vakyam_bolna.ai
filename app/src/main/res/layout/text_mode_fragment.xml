@@ -1,233 +1,255 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Letter-by-letter Talk. Sentence on the left, six equal gaze rows on the right. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/textModeFragment"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas"
+    android:background="@android:color/transparent"
     android:orientation="horizontal"
+    android:padding="@dimen/vk_screen_margin"
     tools:context=".fragments.text_mode_display">
 
-    <!-- TODO: Update blank fragment layout -->
-
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="0.8"
-        android:background="@color/vk_surface"
-        android:orientation="vertical"
-        android:padding="5dp">
+        android:layout_marginEnd="@dimen/vk_gutter"
+        android:layout_weight="1.15"
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/textInput"
             android:layout_width="match_parent"
-            android:layout_height="80dp"
-            android:ems="10"
-            android:gravity="start|top"
-            android:inputType="textMultiLine"
-            android:padding="6dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@drawable/text_rounded_dark"
+            android:fontFamily="@font/inter_medium"
+            android:gravity="start|center_vertical"
+            android:hint="@string/TextEntry_HintTyped"
+            android:paddingStart="@dimen/vk_space_l"
+            android:paddingTop="@dimen/vk_space_m"
+            android:paddingEnd="@dimen/vk_space_l"
+            android:paddingBottom="@dimen/vk_space_m"
             android:textColor="@color/vk_ink"
-            android:textSize="18sp"
-            tools:text="This is the text inputted by the user" />
+            android:textColorHint="@color/vk_ink_muted"
+            android:textSize="@dimen/vk_text_body"
+            tools:text="A F" />
 
         <TextView
             android:id="@+id/sentenceBox"
             android:layout_width="match_parent"
-            android:layout_height="113dp"
-            android:background="@drawable/text_rounded_green"
-            android:padding="5sp"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/vk_space_s"
+            android:layout_weight="1.25"
+            android:background="@drawable/text_rounded_dark"
+            android:fontFamily="@font/inter_medium"
+            android:gravity="center"
+            android:hint="@string/TextEntry_HintSentence"
+            android:paddingStart="@dimen/vk_space_l"
+            android:paddingEnd="@dimen/vk_space_l"
             android:textColor="@color/vk_ink"
-            android:textSize="18sp"
-            android:textStyle="bold"
-            tools:text="This is the sentence generated" />
+            android:textColorHint="@color/vk_ink_muted"
+            android:textSize="@dimen/vk_text_phrase"
+            tools:text="I want water." />
 
         <TextView
             android:id="@+id/contextBox"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:padding="6dp"
-            android:textAlignment="viewStart"
-            android:textColor="@color/vk_ink"
-            android:textSize="18sp"
-            tools:text="This is the context for the user" />
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/vk_space_s"
+            android:layout_weight="0.8"
+            android:background="@drawable/bg_card"
+            android:gravity="start|center_vertical"
+            android:paddingStart="@dimen/vk_space_l"
+            android:paddingEnd="@dimen/vk_space_l"
+            android:textColor="@color/vk_ink_soft"
+            android:textSize="@dimen/vk_text_label"
+            tools:text="Heard: what do you need?" />
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:layout_weight="0.45"
-        android:background="@color/vk_canvas"
-        android:orientation="vertical"
-        android:padding="5dp">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="12dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView5"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_up" />
 
             <TextView
                 android:id="@+id/upGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="Back" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="12dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView4"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_left" />
 
             <TextView
                 android:id="@+id/leftGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="A B C" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="12dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView6"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_right" />
 
             <TextView
                 android:id="@+id/rightGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="D E F" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="12dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView7"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_closed" />
 
             <TextView
                 android:id="@+id/closedGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="Delete" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="12dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView8"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_left_up" />
 
             <TextView
                 android:id="@+id/leftUpGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="G H I" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
+            android:background="@drawable/gaze_option_bg_1"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:padding="1dp">
+            android:paddingStart="12dp"
+            android:paddingEnd="16dp">
 
             <ImageView
                 android:id="@+id/imageView9"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_weight="5"
-                android:padding="2sp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:importantForAccessibility="no"
                 android:src="@drawable/ic_gaze_right_up" />
 
             <TextView
                 android:id="@+id/rightUpGazeText"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:padding="6dp"
+                android:fontFamily="@font/inter_medium"
+                android:gravity="center"
                 android:textColor="@color/vk_ink"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                tools:text="Current text" />
-
+                android:textSize="22sp"
+                tools:text="Speak" />
         </LinearLayout>
     </LinearLayout>
-
 </LinearLayout>

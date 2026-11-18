@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same Warm Ivory palette. There is no dark theme. -->
+<resources>
+    <color name="vk_canvas">#EAD9BC</color>
+    <color name="vk_surface">#F7EDDC</color>
+    <color name="vk_surface_tint">#F7EDDC</color>
+    <color name="vk_track">#D2C2A6</color>
+    <color name="vk_scrim">#C42C2419</color>
+    <color name="vk_hairline">#D2C2A6</color>
+
+    <color name="vk_key">#F7EDDC</color>
+    <color name="vk_key_alt">#F7EDDC</color>
+    <color name="vk_key_selecting">#7A3B14</color>
+    <color name="vk_key_selected">#7A3B14</color>
+    <color name="vk_outline">#D2C2A6</color>
+
+    <color name="vk_accent_blue">#7A3B14</color>
+    <color name="vk_on_accent">#F7EDDC</color>
+    <color name="vk_select_fill">#7A3B14</color>
+    <color name="vk_on_select">#F7EDDC</color>
+    <color name="vk_logo_inner">#E0F2FE</color>
+    <color name="vk_logo_mid">#38BDF8</color>
+    <color name="vk_logo_outer">#0066FF</color>
+    <color name="vk_logo_bindu">#7DD3FC</color>
+    <color name="vk_splash_field">#EAD9BC</color>
+    <color name="vk_word_fill">#2C2419</color>
+    <color name="vk_word_edge">#00000000</color>
+    <color name="vk_brand_orange">@color/vk_accent_blue</color>
+    <color name="vk_top_glow">#00EAD9BC</color>
+
+    <color name="vk_ink">#2C2419</color>
+    <color name="vk_ink_soft">#5C5348</color>
+    <color name="vk_ink_muted">#4E463C</color>
+
+    <color name="vk_chrome">#EAD9BC</color>
+    <color name="vk_accent">#E4D2B4</color>
+    <color name="vk_on_chrome">#2C2419</color>
+
+    <color name="vk_badge">#00000000</color>
+    <color name="vk_badge_ink">#5C5348</color>
+
+    <color name="vk_tab_idle_text">#5C5348</color>
+    <color name="vk_tab_selected">#7A3B14</color>
+    <color name="vk_tab_selected_text">#F7EDDC</color>
+
+    <color name="vk_tray">#EAD9BC</color>
+    <color name="vk_key_flat">#F7EDDC</color>
+    <color name="vk_key_function">#E4D2B4</color>
+    <color name="vk_key_shadow">#142C2419</color>
+
+    <color name="vk_warning">#8A5A12</color>
+    <color name="vk_emergency">#8C2E28</color>
+    <color name="vk_on_emergency">#F7EDDC</color>
+    <color name="vk_emergency_text">#8C2E28</color>
+</resources>

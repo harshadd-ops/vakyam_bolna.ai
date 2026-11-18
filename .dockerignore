@@ -1,0 +1,5 @@
+# Ignore the entire Android/Gradle repo and only send tools/bolna_live_relay.py
+*
+!Dockerfile
+!tools/
+!tools/bolna_live_relay.py

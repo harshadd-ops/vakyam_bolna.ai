@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Chosen: deeper orange and a thick ring; the ink on it stays at 9.7:1. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/vk_key_selected" />
-    <stroke android:width="@dimen/vk_outline_focus" android:color="@color/vk_brand_orange" />
-    <corners android:radius="@dimen/vk_radius_tile" />
-    <padding android:left="0dp" android:top="0dp" android:right="0dp" android:bottom="0dp" />
-</shape>
+<!-- The tile just chosen: the same raised sienna as the aim, so the choice does not flicker. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/gaze_option_bg_selecting" />
+</layer-list>

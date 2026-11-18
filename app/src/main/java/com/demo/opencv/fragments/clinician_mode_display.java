@@ -236,11 +236,19 @@ public class clinician_mode_display extends Fragment {
         if (mChart != null) {
             mChart.setTouchEnabled(true);
             int axisText = androidx.core.content.ContextCompat.getColor(view.getContext(), R.color.vk_ink_soft);
-            mChart.getXAxis().setTextColor(axisText); // MPAndroidChart draws black text by default
+            int grid = androidx.core.content.ContextCompat.getColor(view.getContext(), R.color.vk_hairline);
+            mChart.setBackgroundColor(androidx.core.content.ContextCompat.getColor(view.getContext(), R.color.vk_surface));
+            mChart.getXAxis().setTextColor(axisText);
             mChart.getAxisLeft().setTextColor(axisText);
             mChart.getAxisRight().setTextColor(axisText);
             mChart.getLegend().setTextColor(axisText);
             mChart.getDescription().setTextColor(axisText);
+            mChart.getXAxis().setGridColor(grid);
+            mChart.getAxisLeft().setGridColor(grid);
+            mChart.getAxisRight().setGridColor(grid);
+            mChart.getXAxis().setAxisLineColor(grid);
+            mChart.getAxisLeft().setAxisLineColor(grid);
+            mChart.getAxisRight().setAxisLineColor(grid);
             mChart.setPinchZoom(true);
         }
 
@@ -269,8 +277,8 @@ public class clinician_mode_display extends Fragment {
                 ArrayList<Entry> dataset2 = setChartData(leftNICY, gazeInputLog);
 
                 LineDataSet set1, set2; // define data sets
-                set1 = initLineDataSet(dataset1, "NIC left x-coordinate", 0xFF9FC2D8);
-                set2 = initLineDataSet(dataset2, "NIC left y-coordinate", 0xFFFFA866);
+                set1 = initLineDataSet(dataset1, "NIC left x-coordinate", 0xFF7A3B14);
+                set2 = initLineDataSet(dataset2, "NIC left y-coordinate", 0xFF5C5348);
 
                 ArrayList<ILineDataSet> dataSets = new ArrayList<>(); // combine the data sets
                 dataSets.add(set1);

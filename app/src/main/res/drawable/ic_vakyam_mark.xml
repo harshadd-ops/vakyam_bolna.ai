@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Official mark from final_logo: the eye, the bindu, and the three voice lines. No waveform, no wordmark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="132dp"
+    android:height="80dp"
+    android:viewportWidth="360"
+    android:viewportHeight="220">
+    <group
+        android:translateX="128"
+        android:translateY="110">
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M36.77,-36.77 A52,52 0 1 0 36.77,36.77 A112,112 0 0 1 115.97,3.97 L196,3.97"
+            android:strokeWidth="18"
+            android:strokeColor="@color/vk_logo_inner"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M-21.22,-79.21 A82,82 0 1 0 57.98,57.98 A82,82 0 0 1 115.97,33.97 L196,33.97"
+            android:strokeWidth="18"
+            android:strokeColor="@color/vk_logo_mid"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M-108.18,-29 A112,112 0 0 0 79.2,79.2 A52,52 0 0 1 115.97,63.97 L196,63.97"
+            android:strokeWidth="18"
+            android:strokeColor="@color/vk_logo_outer"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="@color/vk_logo_bindu"
+            android:pathData="M0,-24 a24,24 0 1 1 0,48 a24,24 0 1 1 0,-48" />
+        <path
+            android:fillColor="#F7EDDC"
+            android:pathData="M7,-13.5 a6.5,6.5 0 1 1 0,13 a6.5,6.5 0 1 1 0,-13" />
+    </group>
+</vector>

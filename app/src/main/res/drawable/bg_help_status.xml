@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home status card for help on its way: a calm surface with a sienna edge, never alarm red. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/vk_surface" />
+    <stroke android:width="2dp" android:color="@color/vk_accent_blue" />
+    <corners android:radius="@dimen/vk_radius_card" />
+</shape>

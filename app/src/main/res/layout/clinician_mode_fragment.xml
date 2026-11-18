@@ -5,7 +5,7 @@
     android:id="@+id/clinicianModeFragment"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/vk_canvas">
+    android:background="@android:color/transparent">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -93,7 +93,7 @@
                             android:insetBottom="0dp"
                             android:text="@string/TypingTest_Share"
                             android:textAllCaps="false"
-                            android:textColor="@color/vk_accent"
+                            android:textColor="@color/vk_ink"
                             android:textSize="@dimen/vk_text_label"
                             app:cornerRadius="@dimen/vk_radius_box"
                             app:strokeColor="@color/vk_outline"

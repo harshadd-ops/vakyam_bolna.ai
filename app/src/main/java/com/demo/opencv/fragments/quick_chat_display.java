@@ -5,6 +5,7 @@ import android.content.Context;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
@@ -14,6 +15,7 @@ import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import com.demo.opencv.R;
@@ -31,6 +33,17 @@ public class quick_chat_display extends Fragment {
     Handler handler;
     Runnable updateUI;
     List<TextView> gazeButtons = new ArrayList<>();
+    List<ImageView> gazeIcons = new ArrayList<>();
+    private static final int[] GAZE_TO_TILE = {-1, 3, 5, 0, -1, 4, 1, 2};
+    private int aimedTile = Integer.MIN_VALUE;
+    private static final int[] GAZE_ICON_IDS = {
+            R.id.QuickChatUpImage,
+            R.id.TextEntryLeftUpImage,
+            R.id.QuickChatRightUpImage,
+            R.id.QuickChatLeftImage,
+            R.id.QuickChatClosedImage,
+            R.id.QuickChatRightImage
+    };
     public quick_chat_display() {
         // Required empty public constructor
     }
@@ -66,6 +79,34 @@ public class quick_chat_display extends Fragment {
         }
     }
 
+    /** The tile you are looking at stays filled, the same way the reference keeps its orange card. */
+    public void setAim(int gazeType) {
+        if (gazeButtons.isEmpty() || !isAdded()) return;
+        int tile = (gazeType >= 0 && gazeType < GAZE_TO_TILE.length) ? GAZE_TO_TILE[gazeType] : -1;
+        if (tile == aimedTile) return;
+        aimedTile = tile;
+        int on = ContextCompat.getColor(requireContext(), R.color.vk_on_select);
+        int ink = ContextCompat.getColor(requireContext(), R.color.vk_ink);
+        for (int i = 0; i < gazeButtons.size(); i++) {
+            TextView target = gazeButtons.get(i);
+            if (target == null) continue;
+            boolean hot = i == tile;
+            int left = target.getPaddingLeft();
+            int top = target.getPaddingTop();
+            int right = target.getPaddingRight();
+            int bottom = target.getPaddingBottom();
+            target.setBackgroundResource(hot ? R.drawable.gaze_option_bg_selected : R.drawable.bg_home_aim);
+            target.setPadding(left, top, right, bottom);
+            target.setActivated(hot);
+            target.setTextColor(hot ? on : ink);
+            ImageView icon = i < gazeIcons.size() ? gazeIcons.get(i) : null;
+            if (icon != null) {
+                if (hot) icon.setColorFilter(on);
+                else icon.clearColorFilter();
+            }
+        }
+    }
+
     private void setText(TextView textView, String string) {
         if (textView == null) return;
         if (string != null && !Objects.equals(string, "") && TextUtils.isDigitsOnly(string)) {
@@ -90,6 +131,8 @@ public class quick_chat_display extends Fragment {
         gazeButtons.add(view.findViewById(R.id.QuickChatLeft));
         gazeButtons.add(view.findViewById(R.id.QuickChatClosed));
         gazeButtons.add(view.findViewById(R.id.QuickChatRight));
+        gazeIcons.clear();
+        for (int id : GAZE_ICON_IDS) gazeIcons.add(view.findViewById(id));
 
         for (int i = 0; i < gazeButtons.size(); i++) { // add click listeners for the eye gesture buttons
             int finalI = i;
@@ -108,6 +151,11 @@ public class quick_chat_display extends Fragment {
                         setText(gazeButtons.get(i), quickChatData.texts[i]);
                     }
                 }
+            }
+            if (item.DetectionOutput != null) {
+                int gesture = item.DetectionOutput.gestureOutput;
+                int tile = (gesture >= 0 && gesture < GAZE_TO_TILE.length) ? GAZE_TO_TILE[gesture] : -1;
+                if (tile >= 0 && tile < gazeButtons.size()) setAim(gesture);
             }
         });
     }

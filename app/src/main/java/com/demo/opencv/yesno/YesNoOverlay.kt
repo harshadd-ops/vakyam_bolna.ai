@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.demo.opencv.R
 
 /**
@@ -41,10 +42,15 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
     private val backFace = color(R.color.vk_surface_tint)
     private val selected = color(R.color.vk_key_selected)
 
-    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val medium = font(R.font.inter_medium, "sans-serif-medium")
+    private val semibold = font(R.font.inter_semibold, "sans-serif-medium")
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = semibold
+    }
+    private val detailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         typeface = medium
     }
@@ -57,6 +63,8 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
     // Read again each time the screen opens: the language can change in Settings.
     private var yesLabel = ""
     private var noLabel = ""
+    private var yesDetail: String? = null
+    private var noDetail: String? = null
     private var backLabel = ""
     private var noAnswerLabel = ""
     private var question = ""
@@ -75,16 +83,28 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
         visibility = GONE
     }
 
-    fun show(askedQuestion: String) {
-        yesLabel = context.getString(R.string.YesNo_Yes)
-        noLabel = context.getString(R.string.YesNo_No)
-        backLabel = context.getString(R.string.YesNo_Back)
+    /** Null labels are Yes, No and Back to typing; null details leave the line under each side empty. */
+    @JvmOverloads
+    fun show(
+        askedQuestion: String,
+        yes: String? = null,
+        no: String? = null,
+        yesLine: String? = null,
+        noLine: String? = null,
+        back: String? = null,
+    ) {
+        yesLabel = yes ?: context.getString(R.string.YesNo_Yes)
+        noLabel = no ?: context.getString(R.string.YesNo_No)
+        yesDetail = yesLine
+        noDetail = noLine
+        backLabel = back ?: context.getString(R.string.YesNo_Back)
         noAnswerLabel = context.getString(R.string.YesNo_NoAnswer)
         question = askedQuestion.trim().replaceFirstChar { it.uppercase() }
         questionLayout = null
         result = null
         ended = false
         visibility = VISIBLE
+        bringToFront() // above the call screen and caption, which are added later
         invalidate()
     }
 
@@ -118,7 +138,9 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
                 canvas.drawText(noAnswerLabel, w / 2f, baseline(h / 2f), text)
             } else {
                 scratch.set(w * 0.2f, margin, w * 0.8f, h - margin)
-                drawBox(canvas, scratch, if (answer == Answer.YES) yesLabel else noLabel, selected, chosen = true)
+                val yes = answer == Answer.YES
+                drawBox(canvas, RectF(scratch), if (yes) yesLabel else noLabel, selected, chosen = true,
+                    detail = if (yes) yesDetail else noDetail)
             }
             return
         }
@@ -127,8 +149,8 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
         val boxWidth = w * 0.34f
         yesRect.set(margin, margin, margin + boxWidth, h - margin)
         noRect.set(w - margin - boxWidth, margin, w - margin, h - margin)
-        drawBox(canvas, yesRect, yesLabel, yesFace, chosen = false, look = lookLeft)
-        drawBox(canvas, noRect, noLabel, noFace, chosen = false, look = lookRight)
+        drawBox(canvas, yesRect, yesLabel, yesFace, chosen = false, look = lookLeft, detail = yesDetail)
+        drawBox(canvas, noRect, noLabel, noFace, chosen = false, look = lookRight, detail = noDetail)
 
         backRect.set(yesRect.right + gap, margin, noRect.left - gap, margin + dp(72f))
         fill.color = backFace
@@ -137,6 +159,8 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
         text.color = ink
         text.textSize = sp(18f)
         val eye = dp(36f)
+        val backRoom = backRect.width() - eye - gap * 3
+        if (text.measureText(backLabel) > backRoom) text.textSize *= backRoom / text.measureText(backLabel)
         val labelWidth = text.measureText(backLabel)
         val start = backRect.centerX() - (eye + gap + labelWidth) / 2f
         drawEye(canvas, lookUp, start + eye / 2f, backRect.centerY(), eye)
@@ -161,15 +185,33 @@ class YesNoOverlay(context: Context, private val listener: Listener) : View(cont
             .build()
     }
 
-    private fun drawBox(canvas: Canvas, rect: RectF, label: String, face: Int, chosen: Boolean, look: Drawable? = null) {
+    private fun drawBox(
+        canvas: Canvas, rect: RectF, label: String, face: Int, chosen: Boolean, look: Drawable? = null, detail: String? = null,
+    ) {
         fill.color = face
         canvas.drawRoundRect(rect, dp(20f), dp(20f), fill)
         strokeRect(canvas, rect, if (chosen) ink else outline, dp(if (chosen) 4f else 1.5f))
         text.color = ink
+        // Names are longer than Yes: the word shrinks to the box rather than running out of it.
         text.textSize = (rect.height() * 0.28f).coerceAtMost(sp(96f))
-        canvas.drawText(label, rect.centerX(), baseline(rect.centerY()), text)
+        val fit = rect.width() * 0.84f
+        val measured = text.measureText(label)
+        // 0.97: shrunk to the exact width, rounding would make ellipsize cut a word that fits
+        if (measured > fit) text.textSize = (text.textSize * fit / measured * 0.97f).coerceAtLeast(sp(22f))
+        val shown = TextUtils.ellipsize(label, TextPaint(text), fit, TextUtils.TruncateAt.END).toString()
+        canvas.drawText(shown, rect.centerX(), baseline(rect.centerY()), text)
+        if (!detail.isNullOrBlank()) {
+            detailPaint.color = inkSoft
+            detailPaint.textSize = sp(18f)
+            val line = TextUtils.ellipsize(detail, TextPaint(detailPaint), fit, TextUtils.TruncateAt.END).toString()
+            val below = rect.centerY() + (text.descent() - text.ascent()) / 2f + dp(14f)
+            canvas.drawText(line, rect.centerX(), below - detailPaint.ascent(), detailPaint)
+        }
         if (look != null) drawEye(canvas, look, rect.centerX(), rect.top + rect.height() * 0.2f, dp(64f))
     }
+
+    private fun font(id: Int, fallback: String): Typeface =
+        try { ResourcesCompat.getFont(context, id) } catch (e: Exception) { null } ?: Typeface.create(fallback, Typeface.NORMAL)
 
     private fun drawEye(canvas: Canvas, eye: Drawable?, centerX: Float, centerY: Float, size: Float) {
         eye ?: return

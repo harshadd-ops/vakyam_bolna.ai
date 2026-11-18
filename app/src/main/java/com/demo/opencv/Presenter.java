@@ -35,6 +35,8 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
     public String mode = ""; // Home, Calibration, Text, Dev, Clinician, QuickChat
     boolean recording = false;
     private volatile boolean gazeInputPaused = false;
+    private volatile boolean restPaused = false; // separate, so closing a Yes / No screen cannot wake the patient's input
+    private final java.util.Set<String> inputBlockers = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private volatile boolean calibratedInSession = false;
     private final ContractInterface.View mainView; // creating object of View Interface
     private final ContractInterface.Model model; // creating object of Model Interface
@@ -104,6 +106,7 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
         quickChatManager.setLanguage(userDataManager.getLanguage());
         textEntryManager.setSosRequester(mainView::requestSosConfirmation);
         quickChatManager.setSosRequester(mainView::requestSosConfirmation);
+        quickChatManager.setDistressRequester(mainView::onDistressPhrase);
 
         clinicalData = new ClinicalData();
         appliveData.calibrationInstruction = "Eye Calibration";
@@ -348,6 +351,14 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
             appliveData.setKeyboardDisplays(textEntryManager.getDisplays());
             mainView.updateLiveData(appliveData);
             mainView.onSentenceForPatient(value);
+        } else if (Objects.equals(key, "Error")) {
+            boolean unavailable = false;
+            try {
+                unavailable = AudioManager.isServiceFailure(Integer.parseInt(value));
+            } catch (NumberFormatException ignored) {
+                // the on-device recognizer reports words, not codes: it ran, but heard nothing usable
+            }
+            mainView.onMicError(unavailable);
         }
     }
 
@@ -390,6 +401,20 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
 
     @Override
     public void setGazeInputPaused(boolean paused) { gazeInputPaused = paused; }
+
+    @Override
+    public boolean isGazeInputPaused() { return gazeInputPaused || restPaused || !inputBlockers.isEmpty(); }
+
+    @Override
+    public void setRestPaused(boolean paused) { restPaused = paused; }
+
+    @Override
+    public void setInputBlocked(String reason, boolean blocked) {
+        if (blocked) inputBlockers.add(reason); else inputBlockers.remove(reason);
+    }
+
+    @Override
+    public void noteSelection() { playBeepTone(); }
 
     @Override
     public boolean isCalibratedInSession() { return calibratedInSession; }
@@ -436,13 +461,37 @@ public class Presenter implements ContractInterface.Presenter, AudioManager.Audi
             clinicalData.addNICPoint((float) detectionOutput.leftNIC.x, (float) detectionOutput.leftNIC.y);
         }
 
+        boolean inputPaused = isGazeInputPaused();
         if (Objects.equals(mode, "Calibration") && !gazeInputPaused) {
             autoCaptureCalibration(detectionOutput);
         }
 
+        // Home is directional: left opens Quick chat, right opens Talk, up calls someone.
+        // Calibrate sits beside settings and is a finger control only.
+        if (Objects.equals(mode, "Home")
+                && !VakyamStartupSplashView.isRunning()
+                && detectionOutput != null
+                && detectionOutput.gestureOutput != 0) {
+            int gazeType = detectionOutput.gestureOutput;
+            if (!calibratedInSession) {
+                if (gazeType == 1 || gazeType == 2 || gazeType == 3) mainView.onHomeNeedsCalibration();
+            } else if (!inputPaused) {
+                if (gazeType == 1) {
+                    playBeepTone();
+                    mainView.openQuickChat();
+                } else if (gazeType == 2) {
+                    playBeepTone();
+                    mainView.openTextEntry();
+                } else if (gazeType == 3) {
+                    playBeepTone();
+                    mainView.openCallChooser();
+                }
+            }
+        }
+
         // Only fire automatic camera eye-gaze selections after the user has calibrated in the current session,
         // preventing uncalibrated camera noise from typing random letters or switching modes on its own.
-        if (calibratedInSession && !gazeInputPaused && detectionOutput != null && detectionOutput.AnalyzedData != null) {
+        if (calibratedInSession && !inputPaused && detectionOutput != null && detectionOutput.AnalyzedData != null) {
             if (Objects.equals(mode, "Text") || Objects.equals(mode, "Dev") || Objects.equals(mode, "QuickChat")) {
                 int gazeType = detectionOutput.gestureOutput;
 

@@ -71,10 +71,31 @@ class GazeDwellSelectorTest {
     }
 
     @Test
-    fun deliberateEyeClosureFiresOnceWhileStillClosed() {
+    fun deliberateEyeClosureFiresOnceWhenTheEyesOpen() {
         hold(STRAIGHT, 300L)
-        assertEquals(listOf(CLOSED), hold(CLOSED, 1_500L))
+        assertEquals(emptyList<Int>(), hold(CLOSED, 1_500L))
+        assertEquals(listOf(CLOSED), hold(STRAIGHT, 500L))
         assertEquals(emptyList<Int>(), hold(STRAIGHT, 500L))
+    }
+
+    @Test
+    fun fallingAsleepIsNeverASelection() {
+        hold(STRAIGHT, 300L)
+        assertEquals(emptyList<Int>(), hold(CLOSED, 60_000L) + hold(STRAIGHT, 1_000L))
+    }
+
+    @Test
+    fun closureJustPastTheLimitIsRest() {
+        hold(STRAIGHT, 300L)
+        assertEquals(emptyList<Int>(), hold(CLOSED, 2_700L) + hold(STRAIGHT, 500L))
+    }
+
+    @Test
+    fun oneUnreadableFrameInsideAClosureIsNotTheEyesOpening() {
+        hold(STRAIGHT, 300L)
+        val fired = hold(CLOSED, 600L) + feed(listOf(X)) + hold(CLOSED, 300L)
+        assertEquals(emptyList<Int>(), fired)
+        assertEquals(listOf(CLOSED), hold(STRAIGHT, 300L))
     }
 
     @Test
@@ -107,7 +128,7 @@ class GazeDwellSelectorTest {
     @Test
     fun sameOptionRearmsWithoutAStraightReading() {
         // Not calibrated: frames with open eyes are unreadable, so there is never a straight reading
-        val fired = hold(CLOSED, 800L) + hold(X, 700L) + hold(CLOSED, 800L)
+        val fired = hold(CLOSED, 800L) + hold(X, 700L) + hold(CLOSED, 800L) + hold(X, 700L)
         assertEquals(listOf(CLOSED, CLOSED), fired)
     }
 
