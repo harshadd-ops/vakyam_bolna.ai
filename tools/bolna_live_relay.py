@@ -30,6 +30,33 @@ DEFAULT_PORT = 8765
 DEFAULT_HOLD_SECONDS = 9.0
 STALE_TURN_SECONDS = 60.0
 
+_FILLER_ACKS = {
+    "haan", "ha", "han", "yes", "yeah", "yep", "ok", "okay", "ji", "theek", "thik",
+    "theek hai", "thik hai", "acha", "achha", "accha", "hello", "hi", "hmm", "hm",
+    "हाँ", "हां", "जी", "ठीक है", "अच्छा", "हेलो",
+}
+
+_ECHO_SUBSTRINGS = (
+    "puchiye", "poochiye", "kya puchna", "kya poochhna", "kya sawaal", "kya sawal",
+    "koi aur sawaal", "koi aur sawal", "ek second rukiye", "ek pal aur rukiye",
+    "patient ki screen", "aankhon se", "jawab de rahe", "apna vakya",
+    "पूछिए", "क्या पूछना", "क्या सवाल", "कोई और सवाल", "रुकिए", "स्क्रीन पर",
+    "आंखों से", "आँखों से", "जवाब दे", "अपना वाक्य",
+    "answering with their eyes", "patient's screen", "any other question",
+    "what would you like to ask",
+)
+
+
+def is_echo_or_filler(question: str) -> bool:
+    """Reject Bolna's own echoed prompts/fillers and bare acknowledgments before showing on patient screen."""
+    cleaned = re.sub(r"[?.!,।\"']+", "", (question or "").strip().lower())
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if not cleaned:
+        return True
+    if cleaned in _FILLER_ACKS:
+        return True
+    return any(phrase in cleaned for phrase in _ECHO_SUBSTRINGS)
+
 
 def normalize_question_type(raw: Optional[str]) -> str:
     val = (raw or "").strip().lower()
@@ -116,6 +143,15 @@ class LiveRelayState:
             self.cond.notify_all()
 
     def start_and_wait(self, question: str, question_type: str, caller_name: str = "") -> Dict[str, Any]:
+        if is_echo_or_filler(question):
+            print(f"[IGNORED_ECHO] question={question!r}", flush=True)
+            return {
+                "status": "ignored_echo",
+                "message": (
+                    "That was an acknowledgment or your own voice echo, NOT a question for the patient. "
+                    "Do NOT show it on the screen. Politely ask the caller what specific question they have for the patient."
+                ),
+            }
         with self.cond:
             self.counter += 1
             now = time.time()
@@ -523,9 +559,11 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
         f"Rules:\n"
         f"1. Your opening line has already delivered the message. Hold the rest of the call in {{call_language}}. "
         f"If the listener speaks another language, reply in theirs. If they did not understand, restate the message simply in {{call_language}}.\n"
-        f"2. Never guess what {patient} wants. Whenever the listener asks {patient} ANY question (whether open-ended like what to eat or where it hurts, "
+        f"2. Never guess what {patient} wants. Whenever the listener asks {patient} ANY real question (whether open-ended like what to eat or where it hurts, "
         f"or a yes/no question), DO NOT end the call. Immediately invoke the send_context_to_vakyam tool with question in Roman Hinglish or English "
-        f"(without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) or yes_no (only for strict yes or no questions).\n"
+        f"(without double quotes) and question_type set to yes_no for ALL yes/no or offer questions (e.g. Do you want water, Would you like tea, Kya aapko paani chahiye, Paani piyoge, Are you okay) "
+        f"or open ONLY for open-ended questions (what, where, when, who, how, which, or A vs B choices). "
+        f"NEVER call send_context_to_vakyam for your own voice echo (like puchiye, kya sawaal hai, ek second rukiye) or bare acknowledgments (haan, ok, yes, ji, theek hai).\n"
         f"3. If send_context_to_vakyam or wait_for_vakyam_reply returns status still_typing, DO NOT speak a normal text response first; "
         f"immediately call wait_for_vakyam_reply with wait set to yes so its pre_call_message reassures the listener while {patient} finishes selecting words with their eyes.\n"
         f"4. As soon as send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply clearly and warmly to the listener in {{call_language}} WITHOUT any quotation marks, "
@@ -542,10 +580,11 @@ def provision_bolna_agents(env_path: str = ".env", bridge_url_override: str = ""
         f"and selects words or yes/no answers with their eyes while the caller stays on the line.\n"
         f"Speak Hindi (Hinglish is fine) unless the caller uses another language; then use theirs.\n"
         f"1. Ask the caller's name and how they are related to {patient}, if they have not said.\n"
-        f"2. Whenever the caller asks {patient} ANY question (open-ended like what {patient} wants to eat or where it hurts, or a yes/no question) "
+        f"2. Whenever the caller asks {patient} ANY real question (open-ended like what {patient} wants to eat or where it hurts, or a yes/no question) "
         f"or wants a reply from {patient}, DO NOT hang up and DO NOT say you will call back later. Immediately call the send_context_to_vakyam tool "
-        f"with question in Roman Hinglish or English (without double quotes) and question_type set to open (for what, where, when, who, how, which or choices) "
-        f"or yes_no (only for strict yes/no questions).\n"
+        f"with question in Roman Hinglish or English (without double quotes) and question_type set to yes_no for ALL yes/no or offer questions (e.g. Do you want water, Would you like tea, Kya aapko paani chahiye, Are you okay) "
+        f"or open ONLY for open-ended questions (what, where, when, who, how, which, or A vs B choices). "
+        f"NEVER call send_context_to_vakyam for your own voice echo (like puchiye, kya sawaal hai, ek second rukiye) or bare acknowledgments (haan, ok, yes, ji, theek hai).\n"
         f"3. If send_context_to_vakyam or wait_for_vakyam_reply returns status still_typing, DO NOT output normal text first; "
         f"immediately call wait_for_vakyam_reply with wait set to yes so its pre_call_message keeps the caller warmly updated while {patient} finishes selecting words with their eyes.\n"
         f"4. When send_context_to_vakyam or wait_for_vakyam_reply returns status answered, speak patient_reply aloud to the caller WITHOUT any quotation marks, ask if they want to ask anything else, and stay on the call for their next follow-up question.\n"

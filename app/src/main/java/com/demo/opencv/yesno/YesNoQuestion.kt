@@ -50,14 +50,24 @@ object YesNoQuestion {
 
     @JvmStatic
     fun isLiveYesNo(sentence: String?, questionType: String?): Boolean {
-        val words = tokenize(sentence)
-        if (words.size < 2) return false
-        if (hasOpenQuestionWordOrChoice(sentence)) return false
+        val raw = sentence?.trim().orEmpty()
+        if (raw.isEmpty()) return false
+        val words = tokenize(raw)
+        val hasDevanagari = raw.any { it in '\u0900'..'\u097F' }
+        if (!hasDevanagari && words.size < 2) return false
+        if (hasOpenQuestionWordOrChoice(raw)) return false
+
         val normalizedType = questionType?.trim()?.lowercase().orEmpty()
         if (normalizedType == "yes_no" || normalizedType == "yesno" || normalizedType == "yes/no") {
             return true
         }
-        return isYesNo(sentence)
+        if (isYesNo(raw)) return true
+
+        // Catch Devanagari / Hinglish offer questions (e.g. "paani chahiye?", "क्या पानी चाहिए?")
+        if (raw.contains("क्या") && !raw.contains("क्या चाहिए") && !raw.contains("क्या हुआ")) return true
+        if (raw.contains("चाहिए") && !raw.contains("क्या चाहिए")) return true
+        val offerEndings = setOf("chahiye", "piyoge", "khaoge", "doge", "loge", "karoge", "theek")
+        return words.size >= 2 && words.last() in offerEndings
     }
 
     @JvmStatic

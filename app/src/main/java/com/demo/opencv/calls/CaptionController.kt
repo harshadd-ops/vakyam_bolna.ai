@@ -77,10 +77,9 @@ class CaptionController(private val activity: AppCompatActivity, private val pre
 
     /** Camera thread: reading time only runs while the face is seen with open eyes. */
     fun onEyeSample(faceVisible: Boolean, eyesClosed: Boolean, nowMs: Long) {
-        if (!isShowing) return
+        if (!isShowing || !faceVisible || eyesClosed) return
         val previous = lastSampleMs
         lastSampleMs = nowMs
-        if (!faceVisible || eyesClosed) return
         if (previous > 0L) readMs += (nowMs - previous).coerceIn(0L, MAX_SAMPLE_GAP_MS)
     }
 
@@ -110,7 +109,7 @@ class CaptionController(private val activity: AppCompatActivity, private val pre
     private companion object {
         const val BLOCKER = "caption"
         const val READ_MS = 6_000L
-        const val MAX_MS = 30_000L
+        const val MAX_MS = 7_000L
         const val TICK_MS = 100L
         const val FADE_MS = 180L
         const val NO_CAMERA_MS = 1_500L

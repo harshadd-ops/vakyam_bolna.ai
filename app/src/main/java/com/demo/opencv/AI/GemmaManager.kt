@@ -693,7 +693,7 @@ class GemmaManager {
             }
         }
 
-        private const val WORD_LIST_TASK = "You help a person with ALS/motor neuron disease who answers a caregiver by spelling one word at a time with their eyes. Given what the caregiver just said, list the single words the person is most likely to choose for the answer: the specific foods, drinks, places, people, body parts, feelings, activities or times that fit the question, most likely first."
+        private const val WORD_LIST_TASK = "You help a person with ALS/motor neuron disease who answers a caregiver by selecting one word at a time with their eyes. Extensively analyze the caregiver's question, intent, and real-world context, then output the most appropriate and probable single-word reply options (specific foods, drinks, body parts, pain/comfort levels, feelings, people, places, medical needs, actions, or times that directly answer this exact question), ordered strictly from highest probability to lowest."
         private const val WORD_LIST_FORMAT = "Reply with about 30 lowercase single words separated by commas and nothing else: no sentences, numbering or explanation, no repeats, and no filler words such as i, want, the or to."
 
         internal fun wordListPromptAndExamples(language: String): Pair<String, List<Pair<String, String>>> = when (language) {
