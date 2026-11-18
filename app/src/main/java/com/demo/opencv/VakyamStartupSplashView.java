@@ -5,51 +5,61 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.DashPathEffect;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PathMeasure;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.PathInterpolator;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
-import androidx.core.graphics.PathParser;
+import androidx.annotation.Nullable;
+import androidx.core.graphics.ColorUtils;
 
 /**
- * Opening plate. The eye draws on, the wordmark settles out of it, then the
- * plate dissolves onto the home screen. A tap skips. Nothing else moves.
+ * High-craft 4-Act procedural startup animation for the Vakyam x Bolna AI logo
+ * ("The Speaking Eye / Gaze-to-Voice"):
+ * <ul>
+ *   <li><b>Act I (0.00s - 0.65s)</b>: Deep midnight-sapphire cosmos, rotating CAD optical
+ *       rangefinder rings, 28 converging gaze photon motes, 5-layer optical iris Bindu ignition
+ *       with spring overshoot, star-flare catchlight glint, and dual sonic shockwave rings.</li>
+ *   <li><b>Act II (0.18s - 1.25s)</b>: 3 concentric Eye-to-Soundwave arcs drawing outward with
+ *       4-pass 3D glass-tube shaders, volumetric neon glows, blazing comet-head photon sparks at
+ *       every growing wave tip, and the 59-bar spoken "VAK-YAM" acoustic waveform erupting with
+ *       live harmonic oscillation.</li>
+ *   <li><b>Act III (0.48s - 1.60s)</b>: Sculpted hybrid Devanagari-Latin {@code वाक्‍yam} wordmark
+ *       revealed left-to-right by a vertical laser scanner beam, 3D bevel rim, diagonal metallic
+ *       specular sheen sweep, and {@code GAZE TO VOICE · VAKYAM × BOLNA AI} subtitle.</li>
+ *   <li><b>Act IV (1.58s - 2.55s)</b>: Precision spatial morph from the centered Hero lockup
+ *       directly into {@code @id/homeWordmark}'s exact on-screen coordinates, accompanied by a
+ *       Warm Ivory radial light bloom from the Bindu and zero-seam handoff to the Home Screen.</li>
+ * </ul>
  */
 public final class VakyamStartupSplashView extends View {
 
+    private static final long TOTAL_DURATION_MS = 2580L;
+    private static final float WORDMARK_RAW_WIDTH = 3680f;
+    private static final int MOTE_COUNT = 28;
+
     private static boolean shownInProcess = false;
     private static boolean running = false;
+    @Nullable
     private static Runnable endListener;
-    private float backdropFade = 1f;
-    private float iconFade = 1f;
 
-    // Concentric Eye-to-Soundwave icon paths (in icon local space centered at Bindu 0,0)
-    private static final String PATH_ARC_INNER =
-            "M 36.77 -36.77 A 52 52 0 1 0 36.77 36.77 A 112 112 0 0 1 115.97 3.97 L 196.0 3.97";
-    private static final String PATH_ARC_MID =
-            "M -21.22 -79.21 A 82 82 0 1 0 57.98 57.98 A 82 82 0 0 1 115.97 33.97 L 196.0 33.97";
-    private static final String PATH_ARC_OUTER =
-            "M -108.18 -29.00 A 112 112 0 0 0 79.20 79.20 A 52 52 0 0 1 115.97 63.97 L 196.0 63.97";
-
-    // Option A (Baloo 2 Bold) Hindi "वाक्‍" path in font UPM space
-    private static final String PATH_HINDI_VAK =
-            "M382.9925537109375 236.487548828125 432.8880615234375 167.960205078125Q415.18408203125 141.8482666015625 391.8880615234375 119.88433837890625Q368.592041015625 97.92041015625 334.74005126953125 85.16046142578125Q300.8880615234375 72.4005126953125 251.960205078125 72.4005126953125Q191.328369140625 72.4005126953125 142.2164306640625 95.06842041015625Q93.1044921875 117.736328125 64.45648193359375 161.2562255859375Q35.8084716796875 204.776123046875 35.8084716796875 266.4801025390625Q35.8084716796875 324.7039794921875 61.3084716796875 367.0198974609375Q86.8084716796875 409.3358154296875 132.27239990234375 432.2437744140625Q177.736328125 455.1517333984375 236.776123046875 455.1517333984375Q287.3681640625 455.1517333984375 312.83209228515625 435.81591796875Q338.2960205078125 416.4801025390625 338.2960205078125 384.8084716796875Q338.2960205078125 371.880615234375 334.3880615234375 359.10076904296875Q330.4801025390625 346.3209228515625 324.0721435546875 337.5050048828125Q314.7039794921875 340.39306640625 301.39178466796875 343.04107666015625Q288.07958984375 345.6890869140625 272.487548828125 345.6890869140625Q224.791015625 345.6890869140625 200.88677978515625 322.9527587890625Q176.9825439453125 300.2164306640625 176.9825439453125 263.4801025390625Q176.9825439453125 225.263671875 203.6268310546875 203.56341552734375Q230.2711181640625 181.8631591796875 274.1517333984375 181.8631591796875Q312.8880615234375 181.8631591796875 340.38433837890625 198.17535400390625Q367.880615234375 214.487548828125 382.9925537109375 236.487548828125ZM459.5994873046875 516.801025390625H3.5198974609375Q-18.223876953125 516.801025390625 -27.3358154296875 529.932861328125Q-36.44775390625 543.064697265625 -36.44775390625 568.6243896484375Q-36.44775390625 578.8482666015625 -33.68780517578125 593.7400512695312Q-30.9278564453125 608.6318359375 -27.5198974609375 617.039794921875H429.263671875Q469.2313232421875 617.039794921875 469.2313232421875 566.6243896484375Q469.2313232421875 555.696533203125 466.47137451171875 540.6007690429688Q463.71142578125 525.5050048828125 459.5994873046875 516.801025390625ZM381.28857421875 563.776123046875H517.7586669921875V-2.0721435546875Q508.23876953125 -5.18408203125 493.34698486328125 -8.092041015625Q478.4552001953125 -11.0 459.1915283203125 -11.0Q414.960205078125 -11.0 398.1243896484375 3.8358154296875Q381.28857421875 18.671630859375 381.28857421875 51.1591796875ZM613.6790771484375 516.801025390625H313.9278564453125Q292.18408203125 516.801025390625 283.0721435546875 529.932861328125Q273.960205078125 543.064697265625 273.960205078125 568.6243896484375Q273.960205078125 578.8482666015625 276.72015380859375 593.7400512695312Q279.4801025390625 608.6318359375 282.8880615234375 617.039794921875H583.34326171875Q623.3109130859375 617.039794921875 623.3109130859375 566.6243896484375Q623.3109130859375 555.696533203125 620.5509643554688 540.6007690429688Q617.791015625 525.5050048828125 613.6790771484375 516.801025390625Z M664.4005126953125 563.776123046875H800.87060546875V-2.0721435546875Q791.3507080078125 -5.18408203125 776.4589233398438 -8.092041015625Q761.567138671875 -11.0 742.303466796875 -11.0Q698.0721435546875 -11.0 681.236328125 3.8358154296875Q664.4005126953125 18.671630859375 664.4005126953125 51.1591796875ZM896.791015625 516.801025390625H597.039794921875Q575.2960205078125 516.801025390625 566.18408203125 529.932861328125Q557.0721435546875 543.064697265625 557.0721435546875 568.6243896484375Q557.0721435546875 578.8482666015625 559.8320922851562 593.7400512695312Q562.592041015625 608.6318359375 566.0 617.039794921875H866.4552001953125Q906.4228515625 617.039794921875 906.4228515625 566.6243896484375Q906.4228515625 555.696533203125 903.6629028320312 540.6007690429688Q900.9029541015625 525.5050048828125 896.791015625 516.801025390625Z M1237.55224609375 246.5994873046875 1279.7437744140625 175.3681640625Q1267.5198974609375 149.92041015625 1245.0559692382812 126.4005126953125Q1222.592041015625 102.880615234375 1187.276123046875 88.6766357421875Q1151.960205078125 74.47265625 1100.736328125 74.47265625Q1050.6243896484375 74.47265625 1006.7164306640625 96.5845947265625Q962.8084716796875 118.696533203125 935.8084716796875 161.7164306640625Q908.8084716796875 204.736328125 908.8084716796875 267.960205078125Q908.8084716796875 327.0 934.2164306640625 367.81591796875Q959.6243896484375 408.6318359375 1000.328369140625 429.48382568359375Q1041.0323486328125 450.3358154296875 1086.92041015625 450.3358154296875Q1135.144287109375 450.3358154296875 1158.2201538085938 431.85198974609375Q1181.2960205078125 413.3681640625 1181.2960205078125 382.696533203125Q1181.2960205078125 369.1766357421875 1177.092041015625 356.69281005859375Q1172.8880615234375 344.208984375 1166.4801025390625 335.39306640625Q1159.1119384765625 338.2811279296875 1150.9278564453125 339.72515869140625Q1142.7437744140625 341.169189453125 1129.5596923828125 341.169189453125Q1095.97509765625 341.169189453125 1072.9788208007812 321.3209228515625Q1049.9825439453125 301.47265625 1049.9825439453125 263.960205078125Q1049.9825439453125 227.6318359375 1074.0347900390625 205.7835693359375Q1098.0870361328125 183.935302734375 1136.8955078125 183.935302734375Q1165.6318359375 183.935302734375 1186.0 193.619384765625Q1206.3681640625 203.303466796875 1219.1082153320312 217.6915283203125Q1231.8482666015625 232.07958984375 1237.55224609375 246.5994873046875Z M1438.3 516.80H876.52Q854.78 516.80 845.66 529.93Q836.55 543.06 836.55 568.62Q836.55 578.85 839.31 593.74Q842.07 608.63 845.48 617.04H1408Q1448.0 617.04 1448.0 566.62Q1448.0 555.70 1445.2 540.60Q1442.4 525.51 1438.3 516.80Z M1220.9925537109375 563.776123046875H1357.462646484375V-2.0721435546875Q1347.9427490234375 -5.18408203125 1333.0509643554688 -8.092041015625Q1318.1591796875 -11.0 1298.8955078125 -11.0Q1254.6641845703125 -11.0 1237.828369140625 3.8358154296875Q1220.9925537109375 18.671630859375 1220.9925537109375 51.1591796875Z";
-
-    // Option A (Baloo 2 Bold) Continuous half-ka arch into "yam" path in font UPM space
-    private static final String PATH_CONTINUOUS_YAM =
-            "M 1308.5 364.5 Q 1365.0 448.0 1465.0 448.0 Q 1622.0 448.0 1672.0 315.0 L 1730.2 167.9 H 1735.2 Q 1757.0 223.8 1779.1 295.4 Q 1801.2 367.0 1820.9 443.4 Q 1840.5 519.8 1853.6 590.1 Q 1871.1 599.1 1890.0 604.5 Q 1909.0 609.8 1930.3 609.8 Q 1967.3 609.8 1994.2 593.5 Q 2021.1 577.1 2021.1 538.3 Q 2021.1 504.3 2010.7 453.6 Q 2000.4 402.8 1982.4 343.2 Q 1964.3 283.7 1941.0 221.4 Q 1917.6 159.2 1891.3 101.2 Q 1865.1 43.2 1838.6 -3.4 Q 1772.4 -120.0 1716.2 -178.1 Q 1660.0 -236.2 1605.1 -236.2 Q 1561.5 -236.2 1533.2 -209.8 Q 1504.8 -183.4 1499.3 -142.4 Q 1525.9 -119.6 1554.9 -89.5 Q 1584.0 -59.4 1607.0 -28.0 Q 1662.0 18.0 1642.0 62.0 L 1548.0 265.0 Q 1515.0 336.0 1445.0 336.0 Q 1390.0 336.0 1352.2 295.6 Z M2352.091328125 114.09571875Q2382.54316796875 114.09571875 2410.713203125 120.31088671875Q2438.8832382812498 126.5260546875 2452.10210546875 134.752921875V258.60610546875L2343.03555859375 248.5320703125Q2299.22515234375 245.297203125 2274.1751171875 229.49230078125Q2249.12508203125 213.6873984375 2249.12508203125 182.8164609375Q2249.12508203125 151.57608984375 2273.64115234375 132.83590429687501Q2298.15722265625 114.09571875 2352.091328125 114.09571875ZM2344.69336328125 615.6427265625Q2472.5978242187502 615.6427265625 2548.9850371093753 562.138611328125Q2625.37225 508.63449609375 2625.37225 395.01683203125V110.6621953125Q2625.37225 79.6919296875 2609.4928515624997 60.947097656249994Q2593.613453125 42.202265625 2569.76175390625 27.9651328125Q2532.78122265625 6.469734375 2477.58982421875 -6.379699218750001Q2422.39842578125 -19.2291328125 2352.091328125 -19.2291328125Q2225.11509765625 -19.2291328125 2150.30030078125 30.021849609375003Q2075.48550390625 79.27283203125 2075.48550390625 177.17562890625Q2075.48550390625 261.80989453125 2128.01637109375 307.062310546875Q2180.54723828125 352.3147265625 2283.67176953125 362.807859375L2451.2235390625 380.279859375V396.77396484375Q2451.2235390625 440.7240703125 2417.737087890625 460.203123046875Q2384.25063671875 479.68217578125 2323.2383359375 479.68217578125Q2275.5846015625 479.68217578125 2229.66316796875 468.22044140625Q2183.741734375 456.75870703125 2147.549734375 440.67440625Q2133.17290234375 451.1675390625 2122.864486328125 470.93063671875Q2112.5560703125 490.693734375 2112.5560703125 511.9593984375Q2112.5560703125 563.735859375 2168.07653125 586.4792578125Q2203.5296640625 601.31555859375 2251.3479296875003 608.479142578125Q2299.1661953125 615.6427265625 2344.69336328125 615.6427265625Z M3301.817984375 411.6599296875V269.8970625H3122.9070078125V389.23630078125Q3122.9070078125 433.6955390625 3097.00323828125 454.053158203125Q3071.09946875 474.41077734375 3031.7719296875002 474.41077734375Q3003.6267265625 474.41077734375 2980.6132226562504 465.884326171875Q2957.59971875 457.357875 2942.30394921875 448.16240625V269.8970625H2763.39297265625V465.13456640625Q2763.39297265625 496.24453125 2776.636671875 516.35223046875Q2789.88037109375 536.4599296875 2815.2098046875 553.56249609375Q2855.05576953125 580.9284609375 2914.7548671875 598.28559375Q2974.45396484375 615.6427265625 3038.291328125 615.6427265625Q3098.4250625 615.6427265625 3150.611328125 597.17729296875Q3202.79759375 578.711859375 3240.56665625 540.62302734375Q3249.8117890625 532.2564609375 3258.757337890625 524.259328125Q3267.70288671875 516.2621953125 3272.6948867187502 506.2781953125Q3284.94515234375 486.90936328125 3293.381568359375 462.318796875Q3301.817984375 437.72823046875 3301.817984375 411.6599296875ZM3661.33201953125 395.1068671875V269.8970625H3482.42104296875V389.23630078125Q3482.42104296875 433.6955390625 3458.01983984375 454.053158203125Q3433.61863671875 474.41077734375 3393.41253125 474.41077734375Q3363.7895937499998 474.41077734375 3336.847373046875 462.4647421875Q3309.90515234375 450.51870703125 3290.6356484375 432.63690234375L3197.10709765625 537.527859375Q3237.4621953124997 569.09729296875 3290.3174785156248 592.370009765625Q3343.17276171875 615.6427265625 3418.471859375 615.6427265625Q3483.22816015625 615.6427265625 3538.674125 593.54816015625Q3594.12008984375 571.45359375 3627.7260546875 522.941478515625Q3661.33201953125 474.42936328125 3661.33201953125 395.1068671875ZM2763.39297265625 327.2553984375H2942.30394921875V1.61743359375Q2930.79255078125 -1.7571328125 2909.0876035156252 -5.316416015625Q2887.38265625 -8.87569921875 2861.863859375 -8.87569921875Q2811.056 -8.87569921875 2787.224486328125 9.200115234375Q2763.39297265625 27.2759296875 2763.39297265625 74.70922265625ZM3122.9070078125 327.2553984375H3301.817984375V1.61743359375Q3290.3065859375 -1.7571328125 3268.4169218750003 -5.316416015625Q3246.5272578125 -8.87569921875 3221.37789453125 -8.87569921875Q3170.2006015625 -8.87569921875 3146.5538046875 9.200115234375Q3122.9070078125 27.2759296875 3122.9070078125 74.70922265625ZM3482.42104296875 327.2553984375H3661.33201953125V1.61743359375Q3649.82062109375 -1.7571328125 3627.93095703125 -5.316416015625Q3606.04129296875 -8.87569921875 3580.8919296875 -8.87569921875Q3529.7146367187497 -8.87569921875 3506.06783984375 9.200115234375Q3482.42104296875 27.2759296875 3482.42104296875 74.70922265625Z";
-
-    private static final long TOTAL_DURATION_MS = 2400L;
-    private static final long DISSOLVE_MS = 320L;
+    private final VakyamLogoLockupDrawable logoRenderer = new VakyamLogoLockupDrawable();
 
     private final Path rawArcInner;
     private final Path rawArcMid;
@@ -63,60 +73,78 @@ public final class VakyamStartupSplashView extends View {
     private final Path trimArcInner = new Path();
     private final Path trimArcMid = new Path();
     private final Path trimArcOuter = new Path();
-
     private final Path scaledHindiVak = new Path();
     private final Path scaledContinuousYam = new Path();
 
     private final PathMeasure pmInner = new PathMeasure();
     private final PathMeasure pmMid = new PathMeasure();
     private final PathMeasure pmOuter = new PathMeasure();
-    private float lenInner;
-    private float lenMid;
-    private float lenOuter;
+    private final float[] tipPos = new float[2];
+    private final float[] tipTan = new float[2];
 
     private final Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ambientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint wavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint arcInnerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint arcMidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint arcOuterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint binduPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint hindiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint yamPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint wordEdgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint auroraPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bloomPortalPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cadCirclePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cadCrosshairPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cadTickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint moteGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint moteCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint moteTrailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shockwavePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shockwaveSecondaryPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint flarePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cometGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cometCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint laserBeamGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint laserBeamCorePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint subtitlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint subtitleLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final PathInterpolator springOut = new PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f);
     private final Matrix tempMatrix = new Matrix();
+    private final Matrix bgMatrix = new Matrix();
+    private final Matrix auroraMatrix = new Matrix();
+    private final Matrix portalMatrix = new Matrix();
+    private final Matrix laserMatrix = new Matrix();
 
-    private float animSeconds = 0f;
+    private RadialGradient darkCosmosShader;
+    private RadialGradient auroraShader;
+    private RadialGradient ivoryPortalShader;
+    private LinearGradient laserGlowShader;
+
+    // Pre-computed deterministic gaze mote trajectories
+    private final float[] moteAngles = new float[MOTE_COUNT];
+    private final float[] moteRadii = new float[MOTE_COUNT];
+    private final float[] moteSizes = new float[MOTE_COUNT];
+    private final float[] motePhaseOffsets = new float[MOTE_COUNT];
+    private final boolean[] moteIsWarm = new boolean[MOTE_COUNT];
+
+    private final int[] tmpSelfLoc = new int[2];
+    private final int[] tmpTargetLoc = new int[2];
+    private final RectF wordClipRect = new RectF();
+
+    private float progress = 0f;
+    @Nullable
     private ValueAnimator masterAnimator;
     private boolean dismissed = false;
-
-    private int lastW = -1;
-    private int lastH = -1;
-    private float stageScale = 1f;
-    private float stageOffsetX = 0f;
-    private float stageOffsetY = 0f;
+    private boolean actionsRevealedEarly = false;
 
     public VakyamStartupSplashView(@NonNull Context context) {
-        super(context);
-        setBackgroundColor(Color.parseColor("#EAD9BC"));
-        setClickable(true);
-        setFocusable(true);
-        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        this(context, null);
+    }
 
-        rawArcInner = safeCreatePath(PATH_ARC_INNER);
-        rawArcMid = safeCreatePath(PATH_ARC_MID);
-        rawArcOuter = safeCreatePath(PATH_ARC_OUTER);
-        rawHindiVak = safeCreatePath(PATH_HINDI_VAK);
-        rawContinuousYam = safeCreatePath(PATH_CONTINUOUS_YAM);
+    public VakyamStartupSplashView(@NonNull Context context, @Nullable AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
 
-        setupStaticPaints();
-
-        // Tap anywhere to skip immediately so patients, clinicians, or UI tests are never delayed.
-        setOnClickListener(v -> dismissSplash(true));
+    public VakyamStartupSplashView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        rawArcInner = VakyamLogoLockupDrawable.safeCreatePath(VakyamLogoLockupDrawable.PATH_ARC_INNER);
+        rawArcMid = VakyamLogoLockupDrawable.safeCreatePath(VakyamLogoLockupDrawable.PATH_ARC_MID);
+        rawArcOuter = VakyamLogoLockupDrawable.safeCreatePath(VakyamLogoLockupDrawable.PATH_ARC_OUTER);
+        rawHindiVak = VakyamLogoLockupDrawable.safeCreatePath(VakyamLogoLockupDrawable.PATH_HINDI_VAK);
+        rawContinuousYam = VakyamLogoLockupDrawable.safeCreatePath(VakyamLogoLockupDrawable.PATH_CONTINUOUS_YAM);
+        init();
     }
 
     /**
@@ -156,139 +184,162 @@ public final class VakyamStartupSplashView extends View {
     }
 
     public static void clearEndListener(Runnable r) {
-        if (endListener == r) endListener = null;
-    }
-
-    private static Path safeCreatePath(String pathData) {
-        Path p = PathParser.createPathFromPathData(pathData);
-        return p != null ? p : new Path();
-    }
-
-    private void setupStaticPaints() {
-        wavePaint.setStyle(Paint.Style.STROKE);
-        wavePaint.setStrokeCap(Paint.Cap.ROUND);
-        wavePaint.setColor(Color.TRANSPARENT);
-
-        for (Paint p : new Paint[]{arcInnerPaint, arcMidPaint, arcOuterPaint}) {
-            p.setStyle(Paint.Style.STROKE);
-            p.setStrokeCap(Paint.Cap.ROUND);
-            p.setStrokeJoin(Paint.Join.ROUND);
+        if (endListener == r) {
+            endListener = null;
         }
-        arcInnerPaint.setColor(Color.parseColor("#7DD3FC"));
-        arcMidPaint.setColor(Color.parseColor("#1D7AFC"));
-        arcOuterPaint.setColor(Color.parseColor("#003D99"));
+    }
 
-        glintPaint.setStyle(Paint.Style.FILL);
-        glintPaint.setColor(Color.WHITE);
+    private void init() {
+        setClickable(true);
+        setFocusable(true);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-        hindiPaint.setStyle(Paint.Style.FILL);
-        hindiPaint.setColor(Color.parseColor("#2C2419"));
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            setLayerType(LAYER_TYPE_HARDWARE, null);
+        } else {
+            setLayerType(LAYER_TYPE_SOFTWARE, null);
+        }
 
-        yamPaint.setStyle(Paint.Style.FILL);
-        yamPaint.setColor(Color.parseColor("#1D7AFC"));
+        // Unit-space shaders transformed via Matrix in onDraw
+        darkCosmosShader = new RadialGradient(
+                0f, 0f, 1f,
+                new int[]{0xFF10234E, 0xFF081229, 0xFF040812},
+                new float[]{0f, 0.56f, 1f},
+                Shader.TileMode.CLAMP);
+        bgPaint.setShader(darkCosmosShader);
 
-        wordEdgePaint.setStyle(Paint.Style.FILL);
-        wordEdgePaint.setColor(Color.TRANSPARENT);
+        auroraShader = new RadialGradient(
+                0f, 0f, 1f,
+                new int[]{0x4438BDF8, 0x281D7AFC, 0x00040812},
+                new float[]{0f, 0.52f, 1f},
+                Shader.TileMode.CLAMP);
+        auroraPaint.setShader(auroraShader);
 
+        ivoryPortalShader = new RadialGradient(
+                0f, 0f, 1f,
+                new int[]{0xFFFBF4E6, 0xFFF3E5CE, 0xFFEAD9BC, 0x00EAD9BC},
+                new float[]{0f, 0.45f, 0.78f, 1f},
+                Shader.TileMode.CLAMP);
+        bloomPortalPaint.setShader(ivoryPortalShader);
+
+        laserGlowShader = new LinearGradient(
+                0f, -150f, 0f, 60f,
+                new int[]{0x0038BDF8, 0xFF38BDF8, 0xFFFFFFFF, 0xFF1D7AFC, 0x001D7AFC},
+                new float[]{0f, 0.25f, 0.50f, 0.78f, 1f},
+                Shader.TileMode.CLAMP);
+        laserBeamGlowPaint.setShader(laserGlowShader);
+        laserBeamGlowPaint.setStyle(Paint.Style.STROKE);
+        laserBeamGlowPaint.setStrokeCap(Paint.Cap.ROUND);
+        laserBeamGlowPaint.setStrokeWidth(16f);
+        laserBeamGlowPaint.setMaskFilter(new BlurMaskFilter(12f, BlurMaskFilter.Blur.NORMAL));
+
+        laserBeamCorePaint.setStyle(Paint.Style.STROKE);
+        laserBeamCorePaint.setStrokeCap(Paint.Cap.ROUND);
+        laserBeamCorePaint.setStrokeWidth(3.5f);
+        laserBeamCorePaint.setColor(0xFFFFFFFF);
+
+        // CAD blueprint rangefinder paints
+        cadCirclePaint.setStyle(Paint.Style.STROKE);
+        cadCirclePaint.setStrokeWidth(1.5f);
+        cadCirclePaint.setPathEffect(new DashPathEffect(new float[]{6f, 6f}, 0f));
+
+        cadCrosshairPaint.setStyle(Paint.Style.STROKE);
+        cadCrosshairPaint.setStrokeWidth(1.1f);
+        cadCrosshairPaint.setPathEffect(new DashPathEffect(new float[]{4f, 6f}, 0f));
+
+        cadTickPaint.setStyle(Paint.Style.STROKE);
+        cadTickPaint.setStrokeWidth(1.6f);
+        cadTickPaint.setStrokeCap(Paint.Cap.ROUND);
+
+        // Gaze mote & comet spark paints
+        moteGlowPaint.setStyle(Paint.Style.FILL);
+        moteGlowPaint.setMaskFilter(new BlurMaskFilter(8f, BlurMaskFilter.Blur.NORMAL));
+
+        moteCorePaint.setStyle(Paint.Style.FILL);
+
+        moteTrailPaint.setStyle(Paint.Style.STROKE);
+        moteTrailPaint.setStrokeCap(Paint.Cap.ROUND);
+
+        cometGlowPaint.setStyle(Paint.Style.FILL);
+        cometGlowPaint.setMaskFilter(new BlurMaskFilter(11f, BlurMaskFilter.Blur.NORMAL));
+
+        cometCorePaint.setStyle(Paint.Style.FILL);
+        cometCorePaint.setColor(0xFFFFFFFF);
+
+        // Dual sonic shockwave paints
+        shockwavePaint.setStyle(Paint.Style.STROKE);
+        shockwavePaint.setMaskFilter(new BlurMaskFilter(4f, BlurMaskFilter.Blur.NORMAL));
+
+        shockwaveSecondaryPaint.setStyle(Paint.Style.STROKE);
+
+        // Bindu ignition star-flare paint
+        flarePaint.setStyle(Paint.Style.STROKE);
+        flarePaint.setStrokeCap(Paint.Cap.ROUND);
+
+        // Subtitle paints
         subtitlePaint.setStyle(Paint.Style.FILL);
-        subtitlePaint.setColor(Color.parseColor("#5C5348"));
         subtitlePaint.setTextAlign(Paint.Align.CENTER);
         subtitlePaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        subtitlePaint.setLetterSpacing(0.45f);
-    }
-
-    private void rebuildStageGeometry(int w, int h) {
-        if (w <= 0 || h <= 0 || (w == lastW && h == lastH)) {
-            return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            subtitlePaint.setLetterSpacing(0.30f);
         }
-        lastW = w;
-        lastH = h;
 
-        // Fit 1600x1000 master artboard cleanly inside any landscape or portrait screen
-        float sx = w / 1600f;
-        float sy = h / 1000f;
-        stageScale = Math.min(sx, sy);
-        stageOffsetX = (w - 1600f * stageScale) * 0.5f;
-        stageOffsetY = (h - 1000f * stageScale) * 0.5f;
+        subtitleLinePaint.setStyle(Paint.Style.STROKE);
+        subtitleLinePaint.setStrokeWidth(2f);
+        subtitleLinePaint.setStrokeCap(Paint.Cap.ROUND);
 
-        bgPaint.setShader(null);
-        bgPaint.setColor(Color.parseColor("#EAD9BC"));
-        ambientPaint.setShader(null);
-        ambientPaint.setColor(Color.TRANSPARENT);
+        // Golden-angle spiral distribution for converging gaze motes
+        for (int i = 0; i < MOTE_COUNT; i++) {
+            moteAngles[i] = (float) (i * 2.39996322972865332);
+            moteRadii[i] = 115f + (i % 7) * 44f + (i * 7.5f);
+            moteSizes[i] = 2.4f + (i % 4) * 1.15f;
+            motePhaseOffsets[i] = (i % 6) * 0.045f;
+            moteIsWarm[i] = (i % 3 != 0);
+        }
 
-        // Horizontal lockup from final_logo, dropped into the vertical centre of the 1600×1000 stage.
-        float iconScale = 1.22f * stageScale;
-        float iconOriginX = toStageX(275f);
-        float iconOriginY = toStageY(490f);
-
-        tempMatrix.reset();
-        tempMatrix.postScale(iconScale, iconScale);
-        tempMatrix.postTranslate(iconOriginX, iconOriginY);
-
-        rawArcInner.transform(tempMatrix, scaledArcInner);
-        rawArcMid.transform(tempMatrix, scaledArcMid);
-        rawArcOuter.transform(tempMatrix, scaledArcOuter);
-
-        pmInner.setPath(scaledArcInner, false);
-        lenInner = pmInner.getLength();
-        pmMid.setPath(scaledArcMid, false);
-        lenMid = pmMid.getLength();
-        pmOuter.setPath(scaledArcOuter, false);
-        lenOuter = pmOuter.getLength();
-
-        float strokeW = 18f * iconScale;
-        arcInnerPaint.setStrokeWidth(strokeW);
-        arcMidPaint.setStrokeWidth(strokeW);
-        arcOuterPaint.setStrokeWidth(strokeW);
-
-        arcInnerPaint.setShader(null);
-        arcMidPaint.setShader(null);
-        arcOuterPaint.setShader(null);
-        arcInnerPaint.setColor(Color.parseColor("#7DD3FC"));
-        arcMidPaint.setColor(Color.parseColor("#1D7AFC"));
-        arcOuterPaint.setColor(Color.parseColor("#003D99"));
-
-        binduPaint.setShader(null);
-        binduPaint.setColor(Color.parseColor("#38BDF8"));
-
-        // The eye and the wordmark sit side by side, the same lockup as final_logo.
-        float wordScale = 0.245f * stageScale;
-        float wordOriginX = toStageX(555f);
-        float wordOriginY = toStageY(575f);
-
-        tempMatrix.reset();
-        tempMatrix.postScale(wordScale, -wordScale);
-        tempMatrix.postTranslate(wordOriginX, wordOriginY);
-
-        rawHindiVak.transform(tempMatrix, scaledHindiVak);
-        rawContinuousYam.transform(tempMatrix, scaledContinuousYam);
-
-        yamPaint.setShader(null);
-        hindiPaint.setShader(null);
-        hindiPaint.clearShadowLayer();
-        yamPaint.clearShadowLayer();
-
-        wavePaint.setStrokeWidth(Math.max(1.5f, 2.5f * stageScale));
-        subtitlePaint.setTextSize(14f * stageScale);
-    }
-
-    private float toStageX(float x) {
-        return stageOffsetX + x * stageScale;
-    }
-
-    private float toStageY(float y) {
-        return stageOffsetY + y * stageScale;
+        // Tap anywhere to skip immediately so patients, clinicians, or UI tests are never delayed.
+        setOnClickListener(v -> dismissSplash(true));
     }
 
     public void startStartupChoreography() {
+        if (dismissed) {
+            return;
+        }
+        float animScale = 1.0f;
+        try {
+            animScale = Settings.Global.getFloat(
+                    getContext().getContentResolver(),
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1.0f);
+        } catch (Throwable ignored) {
+        }
+
+        if (animScale <= 0.01f) {
+            dismissSplash(true);
+            return;
+        }
+
         if (masterAnimator != null) {
             masterAnimator.cancel();
         }
-        masterAnimator = ValueAnimator.ofFloat(0f, TOTAL_DURATION_MS / 1000f);
+
+        masterAnimator = ValueAnimator.ofFloat(0f, 1f);
         masterAnimator.setDuration(TOTAL_DURATION_MS);
-        masterAnimator.setInterpolator(null); // linear master clock; per-element spring curves applied in onDraw
-        masterAnimator.addUpdateListener(anim -> {
-            animSeconds = (float) anim.getAnimatedValue();
+        masterAnimator.setInterpolator(new LinearInterpolator());
+        masterAnimator.addUpdateListener(animation -> {
+            progress = (float) animation.getAnimatedValue();
+            // Trigger home cards reveal as the Warm Ivory bloom uncovers the Home canvas
+            if (!actionsRevealedEarly && progress >= 0.74f) {
+                actionsRevealedEarly = true;
+                View homeActions = findViewInActivity(R.id.homeActions);
+                if (homeActions != null) {
+                    homeActions.animate()
+                            .alpha(1f)
+                            .translationY(0f)
+                            .setDuration(380L)
+                            .start();
+                }
+            }
             invalidate();
         });
         masterAnimator.addListener(new AnimatorListenerAdapter() {
@@ -308,26 +359,56 @@ public final class VakyamStartupSplashView extends View {
         running = false;
         Runnable done = endListener;
         endListener = null;
+
         ValueAnimator animator = masterAnimator;
         masterAnimator = null;
-        if (animator != null && animator.isRunning()) animator.cancel();
-        long fade = immediate ? 120L : DISSOLVE_MS;
-        animate().alpha(0f).setDuration(fade).withEndAction(() -> {
-            removeSelf();
-            if (done != null) done.run();
-        }).start();
+        if (animator != null) {
+            animator.removeAllListeners();
+            if (animator.isRunning()) {
+                animator.cancel();
+            }
+        }
+
+        // Snap the settled homeWordmark to 100% alpha before removing overlay for a zero-seam handoff
+        View targetWordmark = findViewInActivity(R.id.homeWordmark);
+        if (targetWordmark != null) {
+            targetWordmark.animate().cancel();
+            targetWordmark.setAlpha(1f);
+        }
+        View homeActions = findViewInActivity(R.id.homeActions);
+        if (homeActions != null && immediate) {
+            homeActions.animate().cancel();
+            homeActions.setAlpha(1f);
+            homeActions.setTranslationY(0f);
+        }
+
+        if (done != null) {
+            done.run();
+        }
+        removeSelf();
     }
 
     private void removeSelf() {
+        setVisibility(GONE);
         if (getParent() instanceof ViewGroup) {
             ((ViewGroup) getParent()).removeView(this);
         }
+    }
+
+    @Nullable
+    private View findViewInActivity(int viewId) {
+        View root = getRootView();
+        if (root == null) {
+            return null;
+        }
+        return root.findViewById(viewId);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (masterAnimator != null) {
+            masterAnimator.removeAllListeners();
             masterAnimator.cancel();
             masterAnimator = null;
         }
@@ -337,85 +418,614 @@ public final class VakyamStartupSplashView extends View {
         }
     }
 
-    private float phaseProgress(float startSec, float durationSec) {
-        if (animSeconds <= startSec) return 0f;
-        if (animSeconds >= startSec + durationSec) return 1f;
-        return springOut.getInterpolation((animSeconds - startSec) / durationSec);
-    }
-
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
         int w = getWidth();
         int h = getHeight();
-        rebuildStageGeometry(w, h);
-        bgPaint.setAlpha(Math.round(255 * backdropFade));
-
-        canvas.drawRect(0, 0, w, h, bgPaint);
-
-        float lift = phaseProgress(1.55f, 0.70f);
-        int layer = canvas.saveLayerAlpha(0, 0, w, h, Math.round(255 * iconFade));
-        canvas.translate(0f, -h * 0.16f * lift);
-        drawConcentricEyeWaveIcon(canvas);
-        drawHybridWordmark(canvas);
-        canvas.restoreToCount(layer);
-    }
-
-    private void drawConcentricEyeWaveIcon(@NonNull Canvas canvas) {
-        float iconScale = 1.22f * stageScale;
-        float iconOriginX = toStageX(275f);
-        float iconOriginY = toStageY(490f);
-
-        // Strokes draw in order. The pupil settles with them, without overshoot.
-        float pInner = phaseProgress(0.00f, 0.55f);
-        if (pInner > 0f && lenInner > 0f) {
-            trimArcInner.reset();
-            pmInner.getSegment(0f, lenInner * pInner, trimArcInner, true);
-            arcInnerPaint.setAlpha(Math.round(255 * Math.min(1f, pInner * 2.5f)));
-            canvas.drawPath(trimArcInner, arcInnerPaint);
+        if (w <= 0 || h <= 0) {
+            return;
         }
 
-        float pMid = phaseProgress(0.12f, 0.60f);
-        if (pMid > 0f && lenMid > 0f) {
-            trimArcMid.reset();
-            pmMid.getSegment(0f, lenMid * pMid, trimArcMid, true);
-            arcMidPaint.setAlpha(Math.round(255 * Math.min(1f, pMid * 2.5f)));
-            canvas.drawPath(trimArcMid, arcMidPaint);
+        final float t = progress * 2.58f; // timeline in seconds (0.00s -> 2.58s)
+        final boolean isLandscape = w > h;
+        final float minDim = Math.min(w, h);
+        final float maxDim = Math.max(w, h);
+
+        // ====================================================================
+        // 1. COMPUTE HERO vs SETTLED (HOME SCREEN) GEOMETRY
+        // ====================================================================
+        // Hero centered stage geometry (Acts I - III): Eye mark centered above Wordmark
+        float heroScale = isLandscape
+                ? Math.min(w / 1080f, h / 540f)
+                : Math.min(w / 700f, h / 820f);
+        float heroIconScale = heroScale * 1.15f;
+        float heroIconX = w * 0.50f - 36f * heroIconScale;
+        float heroIconY = h * (isLandscape ? 0.34f : 0.38f);
+
+        float heroWordScale = heroScale * 0.165f;
+        float heroWordWidth = WORDMARK_RAW_WIDTH * heroWordScale;
+        float heroWordX = (w - heroWordWidth) * 0.50f;
+        float heroWordY = heroIconY + (isLandscape ? 128f : 152f) * heroScale;
+
+        // Settled Home Screen geometry (Act IV): exact fitCenter coordinates of @id/homeWordmark
+        float settledLockupLeft;
+        float settledLockupTop;
+        float settledLockupScale;
+
+        View targetView = findViewInActivity(R.id.homeWordmark);
+        if (targetView != null && targetView.getWidth() > 0 && targetView.getHeight() > 0) {
+            getLocationInWindow(tmpSelfLoc);
+            targetView.getLocationInWindow(tmpTargetLoc);
+
+            float targetLeft = tmpTargetLoc[0] - tmpSelfLoc[0] + targetView.getPaddingLeft();
+            float targetTop = tmpTargetLoc[1] - tmpSelfLoc[1] + targetView.getPaddingTop();
+            float targetW = targetView.getWidth() - targetView.getPaddingLeft() - targetView.getPaddingRight();
+            float targetH = targetView.getHeight() - targetView.getPaddingTop() - targetView.getPaddingBottom();
+
+            settledLockupScale = Math.min(
+                    targetW / VakyamLogoLockupDrawable.VIEWPORT_W,
+                    targetH / VakyamLogoLockupDrawable.VIEWPORT_H);
+            float drawnW = VakyamLogoLockupDrawable.VIEWPORT_W * settledLockupScale;
+            float drawnH = VakyamLogoLockupDrawable.VIEWPORT_H * settledLockupScale;
+            settledLockupLeft = targetLeft + (targetW - drawnW) * 0.5f;
+            settledLockupTop = targetTop + (targetH - drawnH) * 0.5f;
+        } else {
+            // Fallback matching home_page_fragment.xml layout metrics (300dp x 68dp portrait, 260dp x 56dp land)
+            float density = getResources().getDisplayMetrics().density;
+            float fallbackW = (isLandscape ? 260f : 300f) * density;
+            float fallbackH = (isLandscape ? 56f : 68f) * density;
+            settledLockupScale = Math.min(
+                    fallbackW / VakyamLogoLockupDrawable.VIEWPORT_W,
+                    fallbackH / VakyamLogoLockupDrawable.VIEWPORT_H);
+            float drawnW = VakyamLogoLockupDrawable.VIEWPORT_W * settledLockupScale;
+            settledLockupLeft = (w - drawnW) * 0.5f;
+            settledLockupTop = h * 0.22f;
         }
 
-        float pOuter = phaseProgress(0.22f, 0.62f);
-        if (pOuter > 0f && lenOuter > 0f) {
-            trimArcOuter.reset();
-            pmOuter.getSegment(0f, lenOuter * pOuter, trimArcOuter, true);
-            arcOuterPaint.setAlpha(Math.round(255 * Math.min(1f, pOuter * 2.5f)));
-            canvas.drawPath(trimArcOuter, arcOuterPaint);
+        float settledIconX = settledLockupLeft + VakyamLogoLockupDrawable.LOCKUP_ICON_X * settledLockupScale;
+        float settledIconY = settledLockupTop + VakyamLogoLockupDrawable.LOCKUP_ICON_Y * settledLockupScale;
+        float settledIconScale = VakyamLogoLockupDrawable.LOCKUP_ICON_SCALE * settledLockupScale;
+
+        float settledWordX = settledLockupLeft + VakyamLogoLockupDrawable.LOCKUP_WORD_X * settledLockupScale;
+        float settledWordY = settledLockupTop + VakyamLogoLockupDrawable.LOCKUP_WORD_Y * settledLockupScale;
+        float settledWordScale = VakyamLogoLockupDrawable.LOCKUP_WORD_SCALE * settledLockupScale;
+
+        // Spatial morph interpolation (1.56s -> 2.36s)
+        float rawSettle = clamp01((t - 1.56f) / 0.80f);
+        float morph = easeInOutCubic(rawSettle);
+
+        float iconX = lerp(heroIconX, settledIconX, morph);
+        float iconY = lerp(heroIconY, settledIconY, morph);
+        float iconScale = lerp(heroIconScale, settledIconScale, morph);
+
+        float wordX = lerp(heroWordX, settledWordX, morph);
+        float wordY = lerp(heroWordY, settledWordY, morph);
+        float wordScale = lerp(heroWordScale, settledWordScale, morph);
+
+        // Dark-stage to Home-Screen theme transition
+        float darkThemeMix = 1f - smoothStep(1.60f, 2.26f, t);
+        // Backdrop fade-out in the final 320ms while settled logo stays 100% opaque
+        float backdropAlpha = 1f - smoothStep(2.20f, 2.54f, t);
+
+        // ====================================================================
+        // 2. COSMIC STAGE BACKDROP & WARM IVORY PORTAL BLOOM
+        // ====================================================================
+        if (backdropAlpha > 0.004f) {
+            // Deep Midnight-Sapphire cosmic canvas
+            float darkCanvasAlpha = backdropAlpha * clamp01(darkThemeMix * 1.15f);
+            if (darkCanvasAlpha > 0.005f) {
+                bgMatrix.reset();
+                bgMatrix.postScale(maxDim * 0.95f, maxDim * 0.95f);
+                bgMatrix.postTranslate(iconX, iconY);
+                darkCosmosShader.setLocalMatrix(bgMatrix);
+                bgPaint.setAlpha(Math.round(255f * darkCanvasAlpha));
+                canvas.drawRect(0f, 0f, w, h, bgPaint);
+
+                // Breathing Cyan-Sapphire Aurora halo behind the Eye
+                float auroraPulse = 1f + 0.08f * (float) Math.sin(t * 4.2f);
+                float auroraRadius = minDim * 0.56f * auroraPulse;
+                auroraMatrix.reset();
+                auroraMatrix.postScale(auroraRadius, auroraRadius * 0.78f);
+                auroraMatrix.postTranslate(iconX, iconY);
+                auroraShader.setLocalMatrix(auroraMatrix);
+                auroraPaint.setAlpha(Math.round(235f * darkCanvasAlpha * smoothStep(0.05f, 0.45f, t)));
+                canvas.drawRect(0f, 0f, w, h, auroraPaint);
+            }
+
+            // Act IV: Warm Ivory Radial Portal Bloom expanding from the Bindu
+            float portalRaw = clamp01((t - 1.48f) / 0.72f);
+            if (portalRaw > 0.005f) {
+                float portalEased = easeOutCubic(portalRaw);
+                float portalRadius = Math.max(24f, maxDim * 1.45f * portalEased);
+                portalMatrix.reset();
+                portalMatrix.postScale(portalRadius, portalRadius);
+                portalMatrix.postTranslate(iconX, iconY);
+                ivoryPortalShader.setLocalMatrix(portalMatrix);
+                bloomPortalPaint.setAlpha(Math.round(255f * backdropAlpha * clamp01(portalRaw * 1.35f)));
+                canvas.drawCircle(iconX, iconY, portalRadius, bloomPortalPaint);
+            }
         }
 
-        float binduProg = phaseProgress(0.00f, 0.35f);
-        if (binduProg > 0f) {
-            float r = 24f * iconScale * binduProg;
-            binduPaint.setAlpha(Math.round(255 * binduProg));
-            canvas.drawCircle(iconOriginX, iconOriginY, r, binduPaint);
-            glintPaint.setAlpha(Math.round(210 * binduProg));
-            canvas.drawCircle(
-                    iconOriginX + 7f * iconScale,
-                    iconOriginY - 7f * iconScale,
-                    5f * iconScale,
-                    glintPaint
-            );
-        }
-    }
+        // Ambient volumetric glow aura behind the Eye Mark & Wordmark
+        logoRenderer.drawSettledAmbientAura(
+                canvas,
+                iconX,
+                iconY,
+                iconScale,
+                wordX,
+                wordY,
+                wordScale,
+                darkThemeMix,
+                1f);
 
-    private void drawHybridWordmark(@NonNull Canvas canvas) {
-        float reveal = phaseProgress(0.40f, 0.55f);
-        if (reveal <= 0f) return;
-        int alpha = Math.round(255 * reveal);
-        hindiPaint.setAlpha(alpha);
-        yamPaint.setAlpha(alpha);
+        // ====================================================================
+        // 3. ACT I: CAD OPTICAL RANGEFINDER RINGS & CONVERGING GAZE MOTES
+        // ====================================================================
+        float cadVisibility = smoothStep(0.02f, 0.28f, t) * (1f - smoothStep(1.46f, 1.92f, t));
+        if (cadVisibility > 0.005f) {
+            drawCadOpticalRangefinder(canvas, iconX, iconY, iconScale, t, cadVisibility, darkThemeMix);
+        }
+
+        float motePhase = clamp01(t / 0.58f);
+        if (motePhase > 0.01f && motePhase < 0.99f) {
+            drawConvergingGazeMotes(canvas, iconX, iconY, iconScale, motePhase);
+        }
+
+        // ====================================================================
+        // 4. ACT II: 59-BAR SPOKEN "VAK-YAM" ACOUSTIC WAVEFORM TEXTURE
+        // ====================================================================
+        float waveEnter = smoothStep(0.26f, 0.92f, t);
+        if (waveEnter > 0.005f) {
+            float heroWaveStepX = 11.4f * heroScale;
+            float heroWaveSpan = (59 - 1) * heroWaveStepX;
+            float heroWaveStartX = (w - heroWaveSpan) * 0.5f;
+            float heroWaveCenterY = heroIconY + 26f * heroScale;
+            float heroWaveAmp = 0.72f * heroScale;
+
+            float settledWaveStartX = settledLockupLeft + VakyamLogoLockupDrawable.LOCKUP_WAVE_START_X * settledLockupScale;
+            float settledWaveStepX = VakyamLogoLockupDrawable.LOCKUP_WAVE_STEP_X * settledLockupScale;
+            float settledWaveCenterY = settledLockupTop + VakyamLogoLockupDrawable.LOCKUP_WAVE_CENTER_Y * settledLockupScale;
+            float settledWaveAmp = VakyamLogoLockupDrawable.LOCKUP_WAVE_AMP_SCALE * settledLockupScale;
+
+            float waveStartX = lerp(heroWaveStartX, settledWaveStartX, morph);
+            float waveStepX = lerp(heroWaveStepX, settledWaveStepX, morph);
+            float waveCenterY = lerp(heroWaveCenterY, settledWaveCenterY, morph);
+            float waveAmp = lerp(heroWaveAmp, settledWaveAmp, morph);
+            float strokeScale = lerp(heroScale, settledLockupScale, morph);
+
+            // Live harmonic oscillation during Acts II-III, smoothly damping to 0 as it settles
+            float liveOscPhase = t * (1f - smoothStep(1.75f, 2.36f, t));
+            float sheenPos = (t >= 0.88f && t <= 1.68f) ? clamp01((t - 0.88f) / 0.80f) : -1f;
+
+            logoRenderer.drawAcousticWaveform(
+                    canvas,
+                    waveStartX,
+                    waveStepX,
+                    waveCenterY,
+                    waveAmp,
+                    strokeScale,
+                    waveEnter,
+                    liveOscPhase,
+                    sheenPos,
+                    1f);
+        }
+
+        // ====================================================================
+        // 5. ACT I & II: SPEAKING EYE MARK + COMET-HEAD SPARKS + OPTICAL BINDU
+        // ====================================================================
+        float arc1Prog = easeInOutCubic(clamp01((t - 0.14f) / 0.54f));
+        float arc2Prog = easeInOutCubic(clamp01((t - 0.28f) / 0.58f));
+        float arc3Prog = easeInOutCubic(clamp01((t - 0.42f) / 0.64f));
+
+        float binduScale = computeBinduSpringScale(t);
+        float irisRotationDeg = (1f - easeOutCubic(clamp01(t / 1.90f))) * 150f;
+        float sheenPos = (t >= 0.88f && t <= 1.68f) ? clamp01((t - 0.88f) / 0.80f) : -1f;
+
+        // Dual expanding sonic shockwave rings from Bindu ignition
         canvas.save();
-        canvas.translate((1f - reveal) * -16f * stageScale, 0f);
-        canvas.drawPath(scaledHindiVak, hindiPaint);
-        canvas.drawPath(scaledContinuousYam, yamPaint);
+        canvas.translate(iconX, iconY);
+        canvas.scale(iconScale, iconScale);
+        drawSonicShockwaves(canvas, t);
         canvas.restore();
+
+        // Transform Eye-to-Soundwave arcs to current screen coordinates and trim by progress
+        tempMatrix.reset();
+        tempMatrix.postScale(iconScale, iconScale);
+        tempMatrix.postTranslate(iconX, iconY);
+        rawArcInner.transform(tempMatrix, scaledArcInner);
+        rawArcMid.transform(tempMatrix, scaledArcMid);
+        rawArcOuter.transform(tempMatrix, scaledArcOuter);
+
+        pmInner.setPath(scaledArcInner, false);
+        pmMid.setPath(scaledArcMid, false);
+        pmOuter.setPath(scaledArcOuter, false);
+
+        trimArcInner.reset();
+        if (arc1Prog > 0.002f && pmInner.getLength() > 0f) {
+            pmInner.getSegment(0f, pmInner.getLength() * arc1Prog, trimArcInner, true);
+        }
+        trimArcMid.reset();
+        if (arc2Prog > 0.002f && pmMid.getLength() > 0f) {
+            pmMid.getSegment(0f, pmMid.getLength() * arc2Prog, trimArcMid, true);
+        }
+        trimArcOuter.reset();
+        if (arc3Prog > 0.002f && pmOuter.getLength() > 0f) {
+            pmOuter.getSegment(0f, pmOuter.getLength() * arc3Prog, trimArcOuter, true);
+        }
+
+        // 4-pass 3D glass-tube eye-wave arcs + 5-layer optical iris Bindu
+        logoRenderer.drawTexturedEyeMark(
+                canvas,
+                trimArcInner,
+                trimArcMid,
+                trimArcOuter,
+                iconX,
+                iconY,
+                iconScale,
+                darkThemeMix,
+                sheenPos,
+                1f,
+                irisRotationDeg);
+
+        // If Bindu is still in its initial spring-overshoot phase (< 0.58s), overlay the spring Bindu
+        if (t < 0.58f && binduScale > 0.01f) {
+            logoRenderer.drawOpticalBindu(
+                    canvas,
+                    iconX,
+                    iconY,
+                    iconScale,
+                    binduScale,
+                    irisRotationDeg);
+        }
+
+        // Blazing comet-head photon sparks riding the growing tips of each wave arc
+        drawArcTipCometSpark(canvas, pmInner, arc1Prog, 0xFFE0F2FE, iconScale * 1.0f);
+        drawArcTipCometSpark(canvas, pmMid, arc2Prog, 0xFF38BDF8, iconScale * 0.90f);
+        drawArcTipCometSpark(canvas, pmOuter, arc3Prog, 0xFF1D7AFC, iconScale * 0.80f);
+
+        // Star-flare catchlight cross-glint on Bindu awakening
+        canvas.save();
+        canvas.translate(iconX, iconY);
+        canvas.scale(iconScale, iconScale);
+        drawBinduStarFlare(canvas, t);
+        canvas.restore();
+
+        // ====================================================================
+        // 6. ACT III: HYBRID WORDMARK LASER-SCAN REVEAL & SPECULAR SHEEN SWEEP
+        // ====================================================================
+        float wordReveal = easeOutCubic(clamp01((t - 0.46f) / 0.68f));
+        if (wordReveal > 0.004f) {
+            float wordEnterY = (1f - easeOutBack(clamp01((t - 0.46f) / 0.62f))) * 22f * (1f - morph);
+            float curWordY = wordY + wordEnterY;
+
+            tempMatrix.reset();
+            tempMatrix.postScale(wordScale, -wordScale);
+            tempMatrix.postTranslate(wordX, curWordY);
+            rawHindiVak.transform(tempMatrix, scaledHindiVak);
+            rawContinuousYam.transform(tempMatrix, scaledContinuousYam);
+
+            canvas.save();
+            // Progressive left-to-right laser reveal clip during Act III
+            if (wordReveal < 0.998f) {
+                float clipLeft = wordX - 80f * wordScale;
+                float clipRight = wordX + (WORDMARK_RAW_WIDTH + 140f) * wordScale * wordReveal;
+                float clipTop = curWordY - 720f * wordScale;
+                float clipBottom = curWordY + 320f * wordScale;
+                wordClipRect.set(clipLeft, clipTop, clipRight, clipBottom);
+                canvas.clipRect(wordClipRect);
+            }
+
+            logoRenderer.drawTexturedWordmark(
+                    canvas,
+                    scaledHindiVak,
+                    scaledContinuousYam,
+                    wordX,
+                    curWordY,
+                    wordScale,
+                    darkThemeMix,
+                    sheenPos,
+                    1f);
+            canvas.restore();
+
+            // Glowing vertical laser scanner beam sweeping across the glyphs during reveal
+            if (wordReveal > 0.02f && wordReveal < 0.97f) {
+                float beamScreenX = wordX + WORDMARK_RAW_WIDTH * wordScale * wordReveal;
+                float beamFade = (float) Math.sin(wordReveal * Math.PI);
+
+                canvas.save();
+                canvas.translate(beamScreenX, curWordY);
+                canvas.scale(heroScale, heroScale);
+                laserMatrix.reset();
+                laserGlowShader.setLocalMatrix(laserMatrix);
+                laserBeamGlowPaint.setAlpha(Math.round(235f * beamFade));
+                laserBeamCorePaint.setAlpha(Math.round(255f * beamFade));
+                canvas.drawLine(0f, -118f, 0f, 44f, laserBeamGlowPaint);
+                canvas.drawLine(0f, -108f, 0f, 36f, laserBeamCorePaint);
+
+                // Sparkle node at center of laser scanner beam
+                cometGlowPaint.setColor(0xFF38BDF8);
+                cometGlowPaint.setAlpha(Math.round(230f * beamFade));
+                canvas.drawCircle(0f, -38f, 14f, cometGlowPaint);
+                cometCorePaint.setAlpha(Math.round(255f * beamFade));
+                canvas.drawCircle(0f, -38f, 4.5f, cometCorePaint);
+                canvas.restore();
+            }
+        }
+
+        // ====================================================================
+        // 7. ACT III SUBTITLE ("GAZE TO VOICE  ·  VAKYAM  ×  BOLNA AI")
+        // ====================================================================
+        float subVisibility = smoothStep(0.84f, 1.24f, t) * (1f - smoothStep(1.54f, 1.90f, t));
+        if (subVisibility > 0.005f) {
+            drawHeroSubtitle(canvas, w * 0.5f, heroWordY + 52f * heroScale, heroScale, subVisibility, darkThemeMix);
+        }
+    }
+
+    private float computeBinduSpringScale(float t) {
+        if (t <= 0f) {
+            return 0f;
+        }
+        if (t < 0.24f) {
+            return easeOutCubic(t / 0.24f) * 1.24f;
+        }
+        if (t < 0.42f) {
+            float p = (t - 0.24f) / 0.18f;
+            return lerp(1.24f, 0.94f, easeInOutCubic(p));
+        }
+        if (t < 0.58f) {
+            float p = (t - 0.42f) / 0.16f;
+            return lerp(0.94f, 1.0f, easeInOutCubic(p));
+        }
+        return 1.0f;
+    }
+
+    private void drawCadOpticalRangefinder(
+            Canvas canvas,
+            float cx,
+            float cy,
+            float scale,
+            float t,
+            float visibility,
+            float darkThemeMix) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.scale(scale, scale);
+
+        int ringColor = ColorUtils.blendARGB(0xFF1D56C9, 0xFF60A5FA, darkThemeMix);
+        int cyanAccent = ColorUtils.blendARGB(0xFF0284C7, 0xFF38BDF8, darkThemeMix);
+
+        // Counter-rotating outer & inner precision optical rings
+        canvas.save();
+        canvas.rotate(t * 24f);
+        cadCirclePaint.setColor(ringColor);
+        cadCirclePaint.setAlpha(Math.round(78f * visibility));
+        canvas.drawCircle(0f, 0f, 82f, cadCirclePaint);
+        cadCirclePaint.setAlpha(Math.round(52f * visibility));
+        canvas.drawCircle(0f, 0f, 112f, cadCirclePaint);
+
+        // 12 precision azimuth degree ticks around the 112px ring
+        cadTickPaint.setColor(cyanAccent);
+        cadTickPaint.setAlpha(Math.round(105f * visibility));
+        for (int i = 0; i < 12; i++) {
+            canvas.save();
+            canvas.rotate(i * 30f);
+            float innerR = (i % 3 == 0) ? 105f : 109f;
+            canvas.drawLine(0f, -innerR, 0f, -116f, cadTickPaint);
+            canvas.restore();
+        }
+        canvas.restore();
+
+        // Inner golden-ratio harmonic ring
+        canvas.save();
+        canvas.rotate(-t * 36f);
+        cadCirclePaint.setColor(cyanAccent);
+        cadCirclePaint.setAlpha(Math.round(88f * visibility));
+        canvas.drawCircle(0f, 0f, 52f, cadCirclePaint);
+        canvas.restore();
+
+        // G1 optical crosshairs
+        cadCrosshairPaint.setColor(ringColor);
+        cadCrosshairPaint.setAlpha(Math.round(64f * visibility));
+        canvas.drawLine(-155f, 0f, 195f, 0f, cadCrosshairPaint);
+        canvas.drawLine(0f, -135f, 0f, 135f, cadCrosshairPaint);
+
+        canvas.restore();
+    }
+
+    private void drawConvergingGazeMotes(
+            Canvas canvas,
+            float cx,
+            float cy,
+            float scale,
+            float motePhase) {
+        canvas.save();
+        canvas.translate(cx, cy);
+        canvas.scale(scale, scale);
+
+        for (int i = 0; i < MOTE_COUNT; i++) {
+            float localP = clamp01((motePhase - motePhaseOffsets[i]) / (1f - motePhaseOffsets[i]));
+            if (localP <= 0f || localP >= 1f) {
+                continue;
+            }
+            float implode = 1f - easeInCubic(localP);
+            float swirlAngle = moteAngles[i] + (1f - implode) * 1.45f;
+            float dist = moteRadii[i] * implode;
+            float mx = (float) Math.cos(swirlAngle) * dist;
+            float my = (float) Math.sin(swirlAngle) * dist * 0.76f;
+
+            float tailDist = dist + 24f * (1f - localP);
+            float tx = (float) Math.cos(swirlAngle - 0.10f) * tailDist;
+            float ty = (float) Math.sin(swirlAngle - 0.10f) * tailDist * 0.76f;
+
+            float alpha = (float) Math.sin(localP * Math.PI);
+            int glowColor = moteIsWarm[i] ? 0xFF38BDF8 : 0xFF1D7AFC;
+            int coreColor = moteIsWarm[i] ? 0xFFFFFFFF : 0xFFE0F2FE;
+
+            moteTrailPaint.setColor(glowColor);
+            moteTrailPaint.setStrokeWidth(moteSizes[i] * 0.68f);
+            moteTrailPaint.setAlpha(Math.round(165f * alpha));
+            canvas.drawLine(tx, ty, mx, my, moteTrailPaint);
+
+            moteGlowPaint.setColor(glowColor);
+            moteGlowPaint.setAlpha(Math.round(220f * alpha));
+            canvas.drawCircle(mx, my, moteSizes[i] * 2.2f, moteGlowPaint);
+
+            moteCorePaint.setColor(coreColor);
+            moteCorePaint.setAlpha(Math.round(255f * alpha));
+            canvas.drawCircle(mx, my, moteSizes[i] * 0.9f, moteCorePaint);
+        }
+
+        canvas.restore();
+    }
+
+    private void drawSonicShockwaves(Canvas canvas, float t) {
+        // Primary electric cyan shockwave ring
+        float sw1 = clamp01((t - 0.16f) / 0.68f);
+        if (sw1 > 0f && sw1 < 1f) {
+            float eased = easeOutCubic(sw1);
+            float r = lerp(24f, 168f, eased);
+            float fade = 1f - eased;
+            shockwavePaint.setColor(0xFF38BDF8);
+            shockwavePaint.setStrokeWidth(lerp(6.5f, 1.2f, eased));
+            shockwavePaint.setAlpha(Math.round(215f * fade));
+            canvas.drawCircle(0f, 0f, r, shockwavePaint);
+        }
+
+        // Secondary cobalt harmonic shockwave ring
+        float sw2 = clamp01((t - 0.28f) / 0.76f);
+        if (sw2 > 0f && sw2 < 1f) {
+            float eased = easeOutCubic(sw2);
+            float r = lerp(22f, 195f, eased);
+            float fade = 1f - eased;
+            shockwaveSecondaryPaint.setColor(0xFF60A5FA);
+            shockwaveSecondaryPaint.setStrokeWidth(lerp(4.2f, 0.9f, eased));
+            shockwaveSecondaryPaint.setAlpha(Math.round(175f * fade));
+            canvas.drawCircle(0f, 0f, r, shockwaveSecondaryPaint);
+        }
+    }
+
+    private void drawArcTipCometSpark(
+            Canvas canvas,
+            PathMeasure pm,
+            float arcProgress,
+            int sparkColor,
+            float sizeMultiplier) {
+        if (arcProgress <= 0.02f || arcProgress >= 0.985f) {
+            return;
+        }
+        float len = pm.getLength();
+        if (len <= 0f) {
+            return;
+        }
+        float d = len * arcProgress;
+        float sparkAlpha = (float) Math.sin(arcProgress * Math.PI);
+
+        if (pm.getPosTan(d, tipPos, tipTan)) {
+            float x = tipPos[0];
+            float y = tipPos[1];
+
+            cometGlowPaint.setColor(sparkColor);
+            cometGlowPaint.setAlpha(Math.round(235f * sparkAlpha));
+            canvas.drawCircle(x, y, 13.5f * sizeMultiplier, cometGlowPaint);
+
+            cometCorePaint.setAlpha(Math.round(255f * sparkAlpha));
+            canvas.drawCircle(x, y, 4.5f * sizeMultiplier, cometCorePaint);
+
+            // Cross-glint rays on the comet head
+            flarePaint.setColor(0xFFFFFFFF);
+            flarePaint.setStrokeWidth(1.8f * sizeMultiplier);
+            flarePaint.setAlpha(Math.round(215f * sparkAlpha));
+            float ray = 12f * sizeMultiplier;
+            canvas.drawLine(x - ray, y, x + ray, y, flarePaint);
+            canvas.drawLine(x, y - ray, x, y + ray, flarePaint);
+        }
+    }
+
+    private void drawBinduStarFlare(Canvas canvas, float t) {
+        float flareProg = clamp01((t - 0.14f) / 0.52f);
+        if (flareProg <= 0f || flareProg >= 1f) {
+            return;
+        }
+        float flareAlpha = (float) Math.sin(flareProg * Math.PI);
+        float flareLen = lerp(14f, 48f, easeOutCubic(flareProg));
+
+        canvas.save();
+        canvas.translate(7f, -7f); // centered on primary catchlight
+        canvas.rotate(flareProg * 35f);
+
+        flarePaint.setColor(0xFFFFFFFF);
+        flarePaint.setStrokeWidth(2.6f);
+        flarePaint.setAlpha(Math.round(240f * flareAlpha));
+        canvas.drawLine(-flareLen, 0f, flareLen, 0f, flarePaint);
+        canvas.drawLine(0f, -flareLen, 0f, flareLen, flarePaint);
+
+        float diag = flareLen * 0.55f;
+        flarePaint.setStrokeWidth(1.6f);
+        flarePaint.setAlpha(Math.round(170f * flareAlpha));
+        canvas.drawLine(-diag, -diag, diag, diag, flarePaint);
+        canvas.drawLine(-diag, diag, diag, -diag, flarePaint);
+        canvas.restore();
+    }
+
+    private void drawHeroSubtitle(
+            Canvas canvas,
+            float centerX,
+            float baselineY,
+            float scale,
+            float visibility,
+            float darkThemeMix) {
+        float slideY = (1f - easeOutCubic(visibility)) * 14f * scale;
+        float y = baselineY + slideY;
+
+        int textColor = ColorUtils.blendARGB(0xFF1D4F91, 0xFF93C5FD, darkThemeMix);
+        int lineColor = ColorUtils.blendARGB(0xFF1D7AFC, 0xFF38BDF8, darkThemeMix);
+
+        subtitlePaint.setTextSize(13.5f * scale);
+        subtitlePaint.setColor(textColor);
+        subtitlePaint.setAlpha(Math.round(225f * visibility));
+        canvas.drawText("GAZE TO VOICE  \u00B7  VAKYAM  \u00D7  BOLNA AI", centerX, y, subtitlePaint);
+
+        // Expanding accent hairlines flanking the subtitle
+        float lineHalfSpan = 135f * scale * easeOutCubic(visibility);
+        float lineY = y + 14f * scale;
+        subtitleLinePaint.setColor(lineColor);
+        subtitleLinePaint.setAlpha(Math.round(175f * visibility));
+        canvas.drawLine(centerX - lineHalfSpan, lineY, centerX + lineHalfSpan, lineY, subtitleLinePaint);
+    }
+
+    private static float clamp01(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    private static float lerp(float a, float b, float t) {
+        return a + (b - a) * t;
+    }
+
+    private static float smoothStep(float edge0, float edge1, float x) {
+        float t = clamp01((x - edge0) / (edge1 - edge0));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static float easeOutCubic(float x) {
+        float inv = 1f - clamp01(x);
+        return 1f - inv * inv * inv;
+    }
+
+    private static float easeInCubic(float x) {
+        float c = clamp01(x);
+        return c * c * c;
+    }
+
+    private static float easeInOutCubic(float x) {
+        float c = clamp01(x);
+        return c < 0.5f ? 4f * c * c * c : 1f - (float) Math.pow(-2f * c + 2f, 3) / 2f;
+    }
+
+    private static float easeOutBack(float x) {
+        float c = clamp01(x);
+        float c1 = 1.70158f;
+        float c3 = c1 + 1f;
+        return 1f + c3 * (float) Math.pow(c - 1f, 3) + c1 * (float) Math.pow(c - 1f, 2);
     }
 }

@@ -22,6 +22,7 @@ import androidx.fragment.app.Fragment;
 
 import com.demo.opencv.AI.HelpStatus;
 import com.demo.opencv.R;
+import com.demo.opencv.VakyamLogoLockupDrawable;
 import com.demo.opencv.VakyamStartupSplashView;
 
 public class home_page_display extends Fragment {
@@ -35,7 +36,9 @@ public class home_page_display extends Fragment {
 
     private HomeActions listener;
     private View homeActions;
-    private View homeWordmark;
+    private ImageView homeWordmark;
+    @Nullable
+    private VakyamLogoLockupDrawable lockupDrawable;
     private View quickChatCard;
     private View talkCard;
     private View callCard;
@@ -85,6 +88,16 @@ public class home_page_display extends Fragment {
         helpTitle = view.findViewById(R.id.helpStatusTitle);
         helpTime = view.findViewById(R.id.helpStatusTime);
 
+        if (homeWordmark != null) {
+            lockupDrawable = new VakyamLogoLockupDrawable();
+            homeWordmark.setImageDrawable(lockupDrawable);
+            homeWordmark.setOnClickListener(v -> {
+                if (lockupDrawable != null) {
+                    lockupDrawable.playArrivalPulse();
+                }
+            });
+        }
+
         bindCard(quickChatCard, () -> { if (listener != null) listener.onHomeQuickChat(); });
         bindCard(talkCard, () -> { if (listener != null) listener.onHomeTalk(); });
         bindCard(callCard, () -> { if (listener != null) listener.onHomeCall(); });
@@ -92,8 +105,15 @@ public class home_page_display extends Fragment {
 
         if (VakyamStartupSplashView.isRunning() && homeActions != null) {
             homeActions.setAlpha(0f);
+            homeActions.setTranslationY(24f);
             if (homeWordmark != null) homeWordmark.setAlpha(0f);
             VakyamStartupSplashView.runWhenEnded(revealActions);
+        } else if (lockupDrawable != null && homeWordmark != null && animatorScale > 0f) {
+            homeWordmark.post(() -> {
+                if (lockupDrawable != null && homeWordmark != null && homeWordmark.isAttachedToWindow()) {
+                    lockupDrawable.playArrivalPulse();
+                }
+            });
         }
     }
 
@@ -174,21 +194,23 @@ public class home_page_display extends Fragment {
         if (homeActions == null || !isAdded()) return;
         if (animatorScale == 0f) {
             homeActions.setAlpha(1f);
+            homeActions.setTranslationY(0f);
             if (homeWordmark != null) homeWordmark.setAlpha(1f);
             return;
         }
+        if (homeWordmark != null) {
+            homeWordmark.animate().cancel();
+            homeWordmark.setAlpha(1f);
+            if (lockupDrawable != null && homeWordmark.isAttachedToWindow()) {
+                lockupDrawable.playArrivalPulse();
+            }
+        }
         homeActions.animate()
                 .alpha(1f)
+                .translationY(0f)
                 .setDuration(320)
                 .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f))
                 .start();
-        if (homeWordmark != null) {
-            homeWordmark.animate()
-                    .alpha(1f)
-                    .setDuration(320)
-                    .setInterpolator(new PathInterpolator(0.22f, 1f, 0.36f, 1f))
-                    .start();
-        }
     }
 
     private void bindCard(View card, Runnable action) {

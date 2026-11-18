@@ -1,36 +1,200 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Official mark from final_logo: the eye, the bindu, and the three voice lines. No waveform, no wordmark. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="132dp"
-    android:height="80dp"
-    android:viewportWidth="360"
-    android:viewportHeight="220">
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="38dp"
+    android:height="28dp"
+    android:viewportWidth="340"
+    android:viewportHeight="240">
+
+    <!-- ============================================================
+         VAKYAM × BOLNA AI — STANDALONE SPEAKING EYE MARK (TEXTURED & GLOWING)
+         Three concentric Eye-to-Soundwave arcs with volumetric glow,
+         multi-stop gradients, 3D cylindrical specular core filaments,
+         and 5-layer optical iris Bindu.
+         ============================================================ -->
     <group
-        android:translateX="128"
-        android:translateY="110">
+        android:translateX="130"
+        android:translateY="120">
+
+        <!-- Ambient Bioluminescent Aura -->
+        <path
+            android:pathData="M0,-110 a110,110 0 1 1 0,220 a110,110 0 1 1 0,-220"
+            android:fillAlpha="0.24">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="0"
+                    android:centerY="0"
+                    android:gradientRadius="110">
+                    <item android:offset="0.0" android:color="#FF38BDF8" />
+                    <item android:offset="0.55" android:color="#551D7AFC" />
+                    <item android:offset="1.0" android:color="#001D7AFC" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Outer Glow Halos -->
         <path
             android:fillColor="#00000000"
-            android:pathData="M36.77,-36.77 A52,52 0 1 0 36.77,36.77 A112,112 0 0 1 115.97,3.97 L196,3.97"
-            android:strokeWidth="18"
-            android:strokeColor="@color/vk_logo_inner"
-            android:strokeLineCap="round" />
+            android:strokeColor="#38BDF8"
+            android:strokeAlpha="0.26"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:pathData="M 36.77 -36.77 A 52 52 0 1 0 36.77 36.77 A 112 112 0 0 1 115.97 3.97 L 196.0 3.97" />
         <path
             android:fillColor="#00000000"
-            android:pathData="M-21.22,-79.21 A82,82 0 1 0 57.98,57.98 A82,82 0 0 1 115.97,33.97 L196,33.97"
-            android:strokeWidth="18"
-            android:strokeColor="@color/vk_logo_mid"
-            android:strokeLineCap="round" />
+            android:strokeColor="#1D7AFC"
+            android:strokeAlpha="0.22"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:pathData="M -21.22 -79.21 A 82 82 0 1 0 57.98 57.98 A 82 82 0 0 1 115.97 33.97 L 196.0 33.97" />
         <path
             android:fillColor="#00000000"
-            android:pathData="M-108.18,-29 A112,112 0 0 0 79.2,79.2 A52,52 0 0 1 115.97,63.97 L196,63.97"
+            android:strokeColor="#0052CC"
+            android:strokeAlpha="0.18"
+            android:strokeWidth="30"
+            android:strokeLineCap="round"
+            android:pathData="M -108.18 -29.00 A 112 112 0 0 0 79.20 79.20 A 52 52 0 0 1 115.97 63.97 L 196.0 63.97" />
+
+        <!-- Primary Multi-Stop Gradient Arcs -->
+        <path
+            android:fillColor="#00000000"
             android:strokeWidth="18"
-            android:strokeColor="@color/vk_logo_outer"
-            android:strokeLineCap="round" />
+            android:strokeLineCap="round"
+            android:pathData="M 36.77 -36.77 A 52 52 0 1 0 36.77 36.77 A 112 112 0 0 1 115.97 3.97 L 196.0 3.97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="-52"
+                    android:startY="-36"
+                    android:endX="196"
+                    android:endY="12">
+                    <item android:offset="0.0" android:color="#FFE0F2FE" />
+                    <item android:offset="0.52" android:color="#FF7DD3FC" />
+                    <item android:offset="1.0" android:color="#FF0EA5E9" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
         <path
-            android:fillColor="@color/vk_logo_bindu"
-            android:pathData="M0,-24 a24,24 0 1 1 0,48 a24,24 0 1 1 0,-48" />
+            android:fillColor="#00000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M -21.22 -79.21 A 82 82 0 1 0 57.98 57.98 A 82 82 0 0 1 115.97 33.97 L 196.0 33.97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="-82"
+                    android:startY="-70"
+                    android:endX="196"
+                    android:endY="42">
+                    <item android:offset="0.0" android:color="#FF7DD3FC" />
+                    <item android:offset="0.28" android:color="#FF38BDF8" />
+                    <item android:offset="0.68" android:color="#FF1D7AFC" />
+                    <item android:offset="1.0" android:color="#FF0052CC" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
         <path
-            android:fillColor="#F7EDDC"
+            android:fillColor="#00000000"
+            android:strokeWidth="18"
+            android:strokeLineCap="round"
+            android:pathData="M -108.18 -29.00 A 112 112 0 0 0 79.20 79.20 A 52 52 0 0 1 115.97 63.97 L 196.0 63.97">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="-112"
+                    android:startY="-25"
+                    android:endX="196"
+                    android:endY="75">
+                    <item android:offset="0.0" android:color="#FF1D7AFC" />
+                    <item android:offset="0.38" android:color="#FF0066FF" />
+                    <item android:offset="0.78" android:color="#FF003D99" />
+                    <item android:offset="1.0" android:color="#FF002266" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- 3D Cylindrical Specular Core Filaments -->
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeAlpha="0.62"
+            android:strokeWidth="3.4"
+            android:strokeLineCap="round"
+            android:pathData="M 36.77 -36.77 A 52 52 0 1 0 36.77 36.77 A 112 112 0 0 1 115.97 3.97 L 196.0 3.97" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#E0F2FE"
+            android:strokeAlpha="0.48"
+            android:strokeWidth="3.2"
+            android:strokeLineCap="round"
+            android:pathData="M -21.22 -79.21 A 82 82 0 1 0 57.98 57.98 A 82 82 0 0 1 115.97 33.97 L 196.0 33.97" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#7DD3FC"
+            android:strokeAlpha="0.38"
+            android:strokeWidth="3.0"
+            android:strokeLineCap="round"
+            android:pathData="M -108.18 -29.00 A 112 112 0 0 0 79.20 79.20 A 52 52 0 0 1 115.97 63.97 L 196.0 63.97" />
+
+        <!-- Bindu Outer Bloom -->
+        <path
+            android:pathData="M0,-42 a42,42 0 1 1 0,84 a42,42 0 1 1 0,-84"
+            android:fillAlpha="0.45">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="0"
+                    android:centerY="0"
+                    android:gradientRadius="42">
+                    <item android:offset="0.0" android:color="#FF38BDF8" />
+                    <item android:offset="0.58" android:color="#440066FF" />
+                    <item android:offset="1.0" android:color="#000066FF" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Bindu 3D Optical Iris Sphere -->
+        <path android:pathData="M0,-24 a24,24 0 1 1 0,48 a24,24 0 1 1 0,-48">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="-6.5"
+                    android:centerY="-7"
+                    android:gradientRadius="36">
+                    <item android:offset="0.0" android:color="#FFFFFFFF" />
+                    <item android:offset="0.22" android:color="#FFBAE6FD" />
+                    <item android:offset="0.52" android:color="#FF38BDF8" />
+                    <item android:offset="0.80" android:color="#FF0284C7" />
+                    <item android:offset="1.0" android:color="#FF003D99" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Collarette & Limbal Rings -->
+        <path
+            android:pathData="M0,-14 a14,14 0 1 1 0,28 a14,14 0 1 1 0,-28"
+            android:fillColor="#00000000"
+            android:strokeColor="#E0F2FE"
+            android:strokeAlpha="0.42"
+            android:strokeWidth="1.2" />
+        <path
+            android:pathData="M0,-23 a23,23 0 1 1 0,46 a23,23 0 1 1 0,-46"
+            android:fillColor="#00000000"
+            android:strokeColor="#002266"
+            android:strokeAlpha="0.48"
+            android:strokeWidth="1.4" />
+
+        <!-- Dual Optical Catchlight Glints -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.95"
             android:pathData="M7,-13.5 a6.5,6.5 0 1 1 0,13 a6.5,6.5 0 1 1 0,-13" />
+        <path
+            android:fillColor="#E0F2FE"
+            android:fillAlpha="0.62"
+            android:pathData="M-7.8,5.9 a2.3,2.3 0 1 1 0,4.6 a2.3,2.3 0 1 1 0,-4.6" />
     </group>
 </vector>

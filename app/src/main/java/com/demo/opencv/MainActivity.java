@@ -330,6 +330,9 @@ public class MainActivity extends AppCompatActivity
 
         fragmentManager = getSupportFragmentManager();
         homeChromeButton = findViewById(R.id.homeChromeButton);
+        if (homeChromeButton != null) {
+            homeChromeButton.setImageDrawable(new VakyamLogoLockupDrawable());
+        }
         settingsButton = findViewById(R.id.settingsButton);
         modeTitle = findViewById(R.id.modeTitle);
         tabQuick = findViewById(R.id.tabQuick);
