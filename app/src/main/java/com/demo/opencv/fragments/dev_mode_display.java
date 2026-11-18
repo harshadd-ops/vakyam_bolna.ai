@@ -420,10 +420,6 @@ public class dev_mode_display extends Fragment {
             });
         }
         simInbound.setOnClickListener(v -> {
-            if (!u.isBolnaDemoMode()) {
-                showBolnaStatus("Turn on Demo simulation first; with it off, call your Bolna number from another phone.");
-                return;
-            }
             u.setBolnaInboundMonitor(true);
             bolnaInboundMonitorCheck.setChecked(true);
             bolna.simulator().simulateIncomingCall("+919800000001");

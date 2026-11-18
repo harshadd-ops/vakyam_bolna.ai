@@ -109,7 +109,7 @@ object YesNoQuestion {
                 return if (yes) "Haan, mujhe bhookh lagi hai." else "Nahi, mujhe abhi bhookh nahi lagi hai."
             }
             if (wordSet.any { it in setOf("dawa", "dawai", "dawayi", "goli", "medicine", "tablet") }) {
-                val past = wordSet.any { it in setOf("li", "liya", "le", "khaya", "khayi") }
+                val past = wordSet.any { it in setOf("li", "liya", "le", "khaya", "khayi", "kha") }
                 return if (past) {
                     if (yes) "Haan, maine dawai le li hai." else "Nahi, maine abhi dawai nahi li hai."
                 } else {

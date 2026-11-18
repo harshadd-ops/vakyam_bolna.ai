@@ -140,6 +140,7 @@
     <string name="YesNo_Back">Back to typing</string>
     <string name="YesNo_NoAnswer">No answer</string>
 
+    <string name="QuickChat_CallCaregiver">Call Caregiver</string>
     <string name="QuickChat_MyPhrases">My phrases</string>
     <string name="QuickChat_MyPhrasesEmpty">Sentences you speak in Text or Spell will appear here.</string>
     <string name="TypingTest_Title">Typing speed test</string>
@@ -169,6 +170,9 @@
     <string name="Bolna_Close">Close</string>
     <string name="Bolna_Stop">Stop call</string>
     <string name="Bolna_SosConfirm">Call for emergency help now?</string>
+    <string name="Bolna_CallCaregiverConfirm">Call caregiver now?</string>
+    <string name="Bolna_CallNotSetUp">Calling needs Bolna set up in Settings: %1$s missing</string>
+    <string name="Bolna_CaregiverCallSpoken">Calling caregiver</string>
     <string name="Bolna_SosNotSetUp">SOS needs Bolna set up in Settings: %1$s missing</string>
     <string name="Bolna_Incoming">Incoming call</string>
     <string name="Bolna_SosCall">SOS call</string>

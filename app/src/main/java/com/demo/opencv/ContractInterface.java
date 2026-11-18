@@ -24,6 +24,7 @@ public interface ContractInterface {
         void requestSosConfirmation(String sentence); // ask "Call for emergency help now?" on the Yes/No screen
         default void onDistressPhrase(int category, int index) {} // Quick chat pain, cold, bathroom...: offer to call someone
         default void onMicError(boolean recognitionUnavailable) {} // Talk's microphone heard nothing usable, or cannot recognise speech now
+        void requestCaregiverCall(); // initiate call to caregiver from Quick Chat
     }
 
     interface Model {

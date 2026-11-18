@@ -146,9 +146,10 @@ class YesNoController(private val activity: AppCompatActivity, private val prese
         if (choice.speakAnswer) {
             val custom = if (answer == Answer.YES) choice.yes else choice.no
             val sosConfirm = activity.getString(R.string.Bolna_SosConfirm)
+            val caregiverConfirm = activity.getString(R.string.Bolna_CallCaregiverConfirm)
             val spokenText = when {
                 custom != null -> custom
-                currentQuestion.isNotBlank() && currentQuestion != sosConfirm ->
+                currentQuestion.isNotBlank() && currentQuestion != sosConfirm && currentQuestion != caregiverConfirm ->
                     YesNoQuestion.buildContextualReply(currentQuestion, answer == Answer.YES)
                 else -> activity.getString(if (answer == Answer.YES) R.string.YesNo_Yes else R.string.YesNo_No)
             }

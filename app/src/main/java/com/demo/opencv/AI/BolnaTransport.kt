@@ -149,8 +149,8 @@ class SimulatedBolnaTransport(private val clock: () -> Long = System::currentTim
             "REPLY" -> Triple("Okay, understood. I will take care of it.", null, "user: Theek hai, samajh gayi.")
             "INBOUND" -> Triple(
                 "Priya called: she will reach home by 7 pm.",
-                "Kya main aate hue aapke liye dawai le aaun?",
-                "user: Main Priya bol rahi hoon, saat baje tak ghar aa jaungi. Kya main aate hue unke liye dawai le aaun?",
+                "Kya aapne dawai kha li?",
+                "user: Main Priya bol rahi hoon. Kya aapne dawai kha li?",
             )
             else -> Triple(
                 "She is coming in 2 minutes.",

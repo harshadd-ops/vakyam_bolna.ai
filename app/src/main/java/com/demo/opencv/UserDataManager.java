@@ -127,6 +127,10 @@ public class UserDataManager extends Application {
         if (!buildBridgeUrl.isEmpty() && !buildBridgeUrl.equals(bolnaSettings.get("BolnaLiveBridgeUrl"))) {
             setBolnaLiveBridgeUrl(buildBridgeUrl);
         }
+        // Ensure real calling is enabled by default when API credentials exist
+        if (!BuildConfig.BOLNA_API_KEY.isEmpty() && isBolnaDemoMode()) {
+            setBolnaDemoMode(false);
+        }
 
         // get calibration files
         if (getCalibrationFiles(mContext, leftEyeFileNames) != null) {

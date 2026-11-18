@@ -933,6 +933,31 @@ public class MainActivity extends AppCompatActivity
      * request itself came from a deliberate look (Finish screen Left-Up, or an emergency Quick chat phrase).
      */
     @Override
+    public void requestCaregiverCall() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed() || yesNo == null) return;
+            UserDataManager app = (UserDataManager) getApplication();
+            String missing = new BolnaManager.AppStore(app).load().missingForCall();
+            if (missing != null) {
+                showCallBar(getString(R.string.Bolna_CallNotSetUp, missing), true, false);
+                return;
+            }
+            yesNo.open(getString(R.string.Bolna_CallCaregiverConfirm), answer -> {
+                if (answer == Answer.YES) {
+                    String lang = app.getLanguage();
+                    String sentence = "Hinglish".equals(lang)
+                            ? "Mujhe aapse baat karni hai, kya aap aa sakte hain?"
+                            : "I want to talk to you, could you please come?";
+                    String spoken = getString(R.string.Bolna_CaregiverCallSpoken);
+                    presenter.speakPatientText(spoken);
+                    BolnaManager.getInstance().triggerOutboundCall(
+                            this, sentence, "call, caregiver, come", lang, null, null);
+                }
+            });
+        });
+    }
+
+    @Override
     public void requestSosConfirmation(String sentence) {
         runOnUiThread(() -> {
             if (isFinishing() || isDestroyed() || yesNo == null) return;
