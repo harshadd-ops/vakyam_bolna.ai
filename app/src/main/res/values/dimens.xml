@@ -21,7 +21,7 @@
     <dimen name="vk_outline_focus">4dp</dimen>
 
     <!-- Direction badge on each gaze tile. -->
-    <dimen name="vk_badge">22dp</dimen>
+    <dimen name="vk_badge">34dp</dimen>
     <dimen name="vk_badge_inset">10dp</dimen>
     <dimen name="vk_tile_top_clearance">40dp</dimen>
 

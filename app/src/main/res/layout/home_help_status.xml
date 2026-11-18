@@ -10,7 +10,7 @@
     android:background="@drawable/bg_help_status"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
+    android:foreground="@drawable/fg_home_card_ripple"
     android:gravity="center_vertical"
     android:minHeight="76dp"
     android:orientation="horizontal"

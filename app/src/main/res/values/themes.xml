@@ -165,7 +165,7 @@
         <item name="android:background">@drawable/bg_home_aim</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-        <item name="android:foreground">?attr/selectableItemBackground</item>
+        <item name="android:foreground">@drawable/fg_home_card_ripple</item>
     </style>
     <!-- parent="": the card's background and click handling must not reach its labels. -->
     <style name="Vk.HomeCard.Title" parent="">
@@ -183,12 +183,12 @@
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_marginTop">4dp</item>
-        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:fontFamily">@font/inter_medium</item>
         <item name="android:importantForAccessibility">no</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:textColor">@color/vk_ink_soft</item>
-        <item name="android:textSize">15sp</item>
+        <item name="android:textSize">18sp</item>
     </style>
 
     <!-- Top bar: one row, sentence case; the current screen is a light pill. -->
