@@ -115,7 +115,7 @@ Proven under high-pressure national builder stages in Bengaluru and validated at
 |---|---|---|
 | **Srujan Satav** | **Harshad Dhavane** | **Mridul Bansal** |
 | *Product Lead · Computer Vision & Validation* | *Systems & Android Lead · On-Device AI & Telephony* | *Core Language & Quality Lead · Keyboards & Tests* |
-| B.E. E&TC (3rd Year) · PICT Pune | B.E. E&TC (3rd Year) · PICT Pune | B.E. Computer Engg. (3rd Year) · PICT Pune |
+| B.Tech. E&TC (3rd Year) · PICT Pune | B.Tech. E&TC (3rd Year) · PICT Pune | B.Tech. Computer Engg. (3rd Year) · PICT Pune |
 | **Role in Vakyam:** Real-time OpenCV Zero-Mean MSE eye-gaze tracker, ML Kit 16-pt eye contours, `1€` & IMU `35 m/s³` stabilizers, `<3 lux` ring-light, clinical ICU trials & product positioning. | **Role in Vakyam:** Native Android & CameraX pipeline, on-device Gemma 4 E2B (`LiteRT-LM`) + offline Whisper STT, `SensorHealthController`, Bolna v2 + Sarvam AI 11-language telephony, Cloud Run relay & [vakyam.duckdns.org](https://vakyam.duckdns.org). | **Role in Vakyam:** 4-group ambiguous keyboard (`5,009 EN` / `1,068 HI` words + bigrams), `HinglishDetector`, `Yes/No` gaze intercept, Blink-Only QWERTY fallback, and the `404`-test JVM suite. |
 | [LinkedIn](https://www.linkedin.com/in/satavsrujan/) · [GitHub](https://github.com/sruj08) · [Email](mailto:satavsrujan@gmail.com) | [LinkedIn](https://www.linkedin.com/in/harshad-dhavane-b60154310/) · [GitHub](https://github.com/harshadd-ops) · [Email](mailto:dhavaneharshad7@gmail.com) | [LinkedIn](https://www.linkedin.com/in/mridulbansal4/) · [GitHub](https://github.com/mridulbansal4) · [Email](mailto:mridulbansal4@gmail.com) |
 
