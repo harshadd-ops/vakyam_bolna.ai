@@ -16,13 +16,14 @@ An indigenous Android Augmentative and Alternative Communication (AAC) system fo
 
 <br/>
 
-[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_(API_26)-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
-[![Vakyam 2.0](https://img.shields.io/badge/Release-Vakyam_2.0-1e3a8a?style=for-the-badge)](#vakyam-20-product-walkthrough)
+[![Website](https://img.shields.io/badge/Website-vakyam.duckdns.org-0f172a?style=for-the-badge)](https://vakyam.duckdns.org)
+[![Releases](https://img.shields.io/badge/Download_APK-GitHub_Releases-1e3a8a?style=for-the-badge)](https://github.com/harshadd-ops/vakyam_bolna.ai/releases)
 [![Unit Tests](https://img.shields.io/badge/Unit_Tests-404%2F404_Passing-15803d?style=for-the-badge)](#testing)
 [![Call Languages](https://img.shields.io/badge/Call_Languages-11_Indian_Languages-0f766e?style=for-the-badge)](#building-with-bolna)
 
 <br/>
 
+[![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_(API_26)-3ddc84?logo=android&logoColor=white)](https://developer.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7f52ff?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Java 17](https://img.shields.io/badge/Java-17-e76f00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.7.0-5c3ee8?logo=opencv&logoColor=white)](https://opencv.org/)
@@ -34,9 +35,11 @@ An indigenous Android Augmentative and Alternative Communication (AAC) system fo
 
 <br/>
 
-**[Watch Vakyam 2.0 Demo (2:33)](https://www.youtube.com/watch?v=wd7TTx1g3bE)** ·
-**[Watch Vakyam 1.0 + Bedside Trial (4:51)](https://www.youtube.com/watch?v=-g4dIs63R34)** ·
-**[ICU / Bedside Short (0:32)](https://youtube.com/shorts/Bg2RnMts7lc)**
+**[Official Website](https://vakyam.duckdns.org)** ·
+**[Download APK Releases](https://github.com/harshadd-ops/vakyam_bolna.ai/releases)** ·
+**[Vakyam 2.0 Demo (2:33)](https://www.youtube.com/watch?v=wd7TTx1g3bE)** ·
+**[Bedside & v1.0 Trial (4:51)](https://www.youtube.com/watch?v=-g4dIs63R34)** ·
+**[ICU Short (0:32)](https://youtube.com/shorts/Bg2RnMts7lc)**
 
 </div>
 
@@ -44,19 +47,19 @@ An indigenous Android Augmentative and Alternative Communication (AAC) system fo
 
 > **The patient must never speak a bare word.** Whatever the local model returns — nothing, an echo of the keywords, the wrong script, or a timeout — Vakyam still produces a complete, first-person sentence completely offline. And when the caregiver is in another room or at work, a single glance places a live two-way phone call across 11 Indian languages.
 
-> **Verification note.** Every threshold, dwell window, test count (`404/404` unit tests passing in `5.226s` across `46` test files), and class reference below is verified directly against the repository source (`com.vakyam.bolna`, v2.0). Vakyam 2.0 UI screenshots (`docs/assets/screenshots/v2/`) are captured from the live [Vakyam 2.0 Demo](https://www.youtube.com/watch?v=wd7TTx1g3bE), Vakyam 1.0 reference captures (`docs/assets/screenshots/`) were captured over `adb` on an iQOO 13, and event/clinical photos (`docs/assets/events/`) are unedited photographs.
+> **Verification note.** Every threshold, dwell window, test count (`404/404` unit tests passing in `5.226s` across `46` test files), and class reference below is verified directly against `com.vakyam.bolna` (`v2.0`). UI captures (`docs/assets/screenshots/v2/` and `docs/assets/screenshots/`), live site assets (`https://vakyam.duckdns.org`), and clinical/award photos (`docs/assets/events/`) correspond to working builds and real trials.
 
 ---
 
 ## Table of contents
 
-- [Overview](#overview) · [Why this is different](#why-this-is-different) · [Awards, recognition & clinical validation](#awards-recognition--clinical-validation)
-- [Co-Innovators](#co-innovators) · [Vakyam 2.0 product walkthrough](#vakyam-20-product-walkthrough) · [End-to-end conversation & call flow](#end-to-end-conversation--call-flow)
+- [Overview](#overview) · [Why this is different](#why-this-is-different) · [Vakyam — Achievements at Big Stage](#vakyam--achievements-at-big-stage)
+- [Co-Innovators & Team Background](#co-innovators--team-background) · [Vakyam 2.0 product walkthrough](#vakyam-20-product-walkthrough) · [End-to-end conversation & call flow](#end-to-end-conversation--call-flow)
 - [System architecture](#system-architecture) · [Repository structure](#repository-structure) · [The gaze pipeline](#the-gaze-pipeline)
 - [Algorithms](#algorithms) · [On-device sentence generation](#on-device-sentence-generation) · [English and Hinglish](#english-and-hinglish)
-- [Sensor safeguards](#sensor-safeguards) · [Building with Bolna](#building-with-bolna) · [Visual gallery](#visual-gallery)
-- [Technology stack](#technology-stack) · [Installation](#installation) · [Running](#running) · [Debug hooks](#debug-hooks)
-- [Feature matrix](#feature-matrix) · [Testing](#testing) · [Roadmap](#roadmap) · [Documentation](#documentation) · [License](#license)
+- [Sensor safeguards](#sensor-safeguards) · [Building with Bolna](#building-with-bolna) · [Deployments, releases & packages](#deployments-releases--packages)
+- [Visual gallery](#visual-gallery) · [Technology stack](#technology-stack) · [Installation](#installation) · [Running](#running)
+- [Feature matrix](#feature-matrix) · [Testing](#testing) · [Architecture docs](#architecture-docs) · [License](#license)
 
 ---
 
@@ -87,41 +90,34 @@ People with ALS, motor neuron disease, brainstem stroke, cerebral palsy, or ICU 
 
 ---
 
-## Awards, recognition & clinical validation
+## Vakyam — Achievements at Big Stage
 
-| Event / Milestone | Outcome & Prize | Scale & Verified Context |
+Proven under high-pressure national builder stages in Bengaluru and validated at real patient bedsides in Pune:
+
+| Stage / Clinical Milestone | Recognition & Prize | Scale & Impact |
 |---|---|---|
-| **vivo × iQOO Hackathon 2026 — National Grand Finale** *(Bengaluru)* | **1st Runner-Up (Student Track) · ₹2,00,000** | Selected Top 3 out of **60,000+ registrations** nationwide (`₹40L+` total pool); built Vakyam's on-device core across the 48-hour Grand Finale. |
-| **vivo × iQOO Hackathon 2026 — Pune City Battle** *(Pune)* | **2nd Runner-Up (Student Track) · ₹50,000** | Top 3 out of **105 on-site builders** at WeWork EON IT Park (`Origo` zero-GPS IMU navigator), winning the Wild Card ticket to Bengaluru. |
-| **Y Combinator × Bolna Symphony 2026 ("Path to YC")** *(Bengaluru)* | **Top 5 Finalist & Gold Builder Award · ₹60,000** | Competed against **2,000+ open-bracket registrations** (funded startups & industry teams, no student track) at The LaLiT Ashok; earned 1-on-1 YC GP interview eligibility. |
-| **Health-a-thon 2026 by IIT Bombay** *(KCDH & Koita Foundation)* | **First Runner-Up (Diabetes Care Track) · ₹2,50,000** | **4,700+ registrations** (`470+` ideas, `₹54,00,000+` prize pool) co-hosted by Koita Centre for Digital Health (IIT Bombay) with OpenAI, Sarvam, NCG, RSSDI & FOGSI. |
-| **Pune Agri Hackathon 2026** *(Government of Maharashtra)* | **Runner-Up · ₹15,00,000 Prize Tier** | **2,000+ teams worldwide** (`KrishiSahAI` / `KrishiPrabandh`); felicitated on stage by **Hon. CM Shri Devendra Fadnavis** *(ceremonial cheque photo shows ₹7,50,000 share)*. |
-| **TechFiesta '26 International** *(PICT Pune)* | **1st Rank (Global Winner)** | **700+ international & national teams** (`₹3,50,000+` prize pool) in a 24-hour multi-domain build. |
-| **VOIS Innovation Marathon 2.0** *(Vodafone Intelligent Solutions)* | **National Winner** | **630+ university teams nationwide** (`₹2,00,000` prize pool); listed on VOIS Top Teams portal (`Team 15 · Srujan Satav · PICT`). |
-| **Noble Hospital Pune ICU & ALS Bedside Validation** | **Clinical Bedside Proof** | Validated at **Noble Hospital, Pune (ICU Beds 27 & 29)** and with a late-stage ALS home patient (`v1.0` supine trial). |
+| **Y Combinator × Bolna Symphony 2026 ("Path to YC")** *(Bengaluru)* | **Top 5 Finalist & Gold Builder Award · ₹60,000** | Competed against **2,000+ open-bracket registrations** (funded companies & industry builders, no student track) at The LaLiT Ashok; earned direct **1-on-1 YC General Partner interview eligibility**. |
+| **vivo × iQOO Hackathon 2026 — National Grand Finale** *(Bengaluru)* | **1st Runner-Up (Student Track) · ₹2,00,000** | Selected Top 3 out of **60,000+ registrations** nationwide (`₹40L+` prize pool); built Vakyam's real-time eye-gaze & offline Gemma 4 core across the 48-hour Grand Finale. |
+| **Noble Hospital, Pune — ICU & ALS Bedside Validation** *(Pune)* | **Live Patient Validation** | Validated bedside at **Noble Hospital, Pune (ICU Beds 27 & 29)** with intubated patients and in a home supine trial with a late-stage ALS patient. |
 
-### Event & clinical validation gallery
-
-| | |
-|---|---|
-| ![vivo x iQOO Hackathon 2026 Grand Finale Bengaluru — ₹2,00,000 1st Runner-Up](docs/assets/events/iqoo-grand-finale-2lakh.png) | ![Y Combinator x Bolna Symphony 2026 — Top 5 Finalist & ₹60,000 Gold Builder Award](docs/assets/events/yc-bolna-symphony-award.png) |
-| **vivo × iQOO Hackathon 2026 Grand Finale (Bengaluru)** — `₹2,00,000` 1st Runner-Up out of `60,000+` entries (`Vakyam`) | **Y Combinator × Bolna Symphony 2026 (Bengaluru)** — Top 5 Finalist & `₹60,000` Gold Builder Award out of `2,000+` open entries |
-| ![vivo x iQOO Hackathon 2026 Pune City Battle — ₹50,000 2nd Runner-Up](docs/assets/events/iqoo-pune-city-50k.jpg) | ![Health-a-thon 2026 by IIT Bombay — ₹2,50,000 First Runner-Up](docs/assets/events/iitb-healthathon-250k.jpg) |
-| **vivo × iQOO Hackathon 2026 Pune City Battle** — `₹50,000` 2nd Runner-Up & Bengaluru Wild Card (`Sep 6, 2026`) | **Health-a-thon 2026 by IIT Bombay (KCDH)** — `₹2,50,000` First Runner-Up, Diabetes Care Track (`Nov 28, 2026`) |
-| ![Pune Agri Hackathon 2026 — Felicitated by Hon. CM Devendra Fadnavis](docs/assets/events/pune-agri-cm-fadnavis.png) | ![Noble Hospital Pune ICU Bed 27 — Bedside Patient Validation](docs/assets/events/noble-hospital-icu-bed27.png) |
-| **Pune Agri Hackathon 2026 (Govt. of Maharashtra)** — Felicitated by Hon. CM Shri Devendra Fadnavis (`₹15L` tier / `₹7.5L` cheque shown) | **Noble Hospital, Pune (ICU Bed 27)** — Bedside validation with an intubated ICU patient (`0:32` clip in [YouTube Short](https://youtube.com/shorts/Bg2RnMts7lc)) |
+| | | |
+|---|---|---|
+| ![Y Combinator x Bolna Symphony 2026 — Top 5 Finalist & ₹60,000 Gold Builder Award](docs/assets/events/yc-bolna-symphony-award.png) | ![vivo x iQOO Hackathon 2026 Grand Finale Bengaluru — ₹2,00,000 1st Runner-Up](docs/assets/events/iqoo-grand-finale-2lakh.png) | ![Noble Hospital Pune ICU Bed 27 — Bedside Patient Validation](docs/assets/events/noble-hospital-icu-bed27.png) |
+| **YC × Bolna Symphony 2026 (Bengaluru)**<br/>Top 5 Finalist & `₹60,000` Gold Builder (`2,000+` open entries) | **vivo × iQOO National Grand Finale (Bengaluru)**<br/>`₹2,00,000` 1st Runner-Up (`60,000+` registrations) | **Noble Hospital, Pune (ICU Bed 27)**<br/>Bedside patient validation ([0:32 Short](https://youtube.com/shorts/Bg2RnMts7lc)) |
 
 ---
 
-## Co-Innovators
+## Co-Innovators & Team Background
 
-Built at **Pune Institute of Computer Technology (PICT), Pune**:
+> **Proven Builders at Big Stage** — Three 3rd-year engineering students from **Pune Institute of Computer Technology (PICT), Pune**, working across hardware-constrained vision, on-device AI, and clinical telephony. Beyond winning on national Bengaluru stages with Vakyam, the team has been vetted across top national and international engineering hackathons and live hospital bedsides.
 
-| Co-Innovator | Discipline | Core Ownership in Vakyam | Profiles |
-|---|---|---|---|
-| **Srujan Satav** | B.E. ENTC (3rd Year) | Computer Vision, OpenCV Zero-Mean MSE Gaze Tracker, ML Kit 16-pt Pipeline, `1€` & IMU Stabilizers, `<3 lux` Ring-Light | [LinkedIn](https://www.linkedin.com/in/satavsrujan/) · [GitHub](https://github.com/sruj08) · [Email](mailto:satavsrujan@gmail.com) |
-| **Harshad Dhavane** | B.E. ENTC (3rd Year) | On-Device `Gemma 4 E2B` (`LiteRT-LM`) + `Whisper` STT, `SensorHealthController`, Bolna v2 + Sarvam AI 11-Language Telephony & Live Relay | [LinkedIn](https://www.linkedin.com/in/harshad-dhavane-b60154310/) · [GitHub](https://github.com/harshadd-ops) · [Email](mailto:dhavaneharshad7@gmail.com) |
-| **Mridul Bansal** | B.E. Comp. Engg. (3rd Year) | 4-Group Ambiguous Keyboard (`5,009 EN` / `1,068 HI`), `HinglishDetector`, `Yes/No` Loop, Blink QWERTY, `404` JVM Unit Tests & ICU Trials | [LinkedIn](https://www.linkedin.com/in/mridulbansal4/) · [GitHub](https://github.com/mridulbansal4) · [Email](mailto:mridulbansal4@gmail.com) |
+| <img src="docs/assets/team/srujan-satav.webp" width="150" alt="Srujan Satav"/> | <img src="docs/assets/team/harshad-dhavane.webp" width="150" alt="Harshad Dhavane"/> | <img src="docs/assets/team/mridul-bansal.webp" width="150" alt="Mridul Bansal"/> |
+|---|---|---|
+| **Srujan Satav** | **Harshad Dhavane** | **Mridul Bansal** |
+| *Product Lead · Computer Vision & Validation* | *Systems & Android Lead · On-Device AI & Telephony* | *Core Language & Quality Lead · Keyboards & Tests* |
+| B.E. E&TC (3rd Year) · PICT Pune | B.E. E&TC (3rd Year) · PICT Pune | B.E. Computer Engg. (3rd Year) · PICT Pune |
+| **Role in Vakyam:** Real-time OpenCV Zero-Mean MSE eye-gaze tracker, ML Kit 16-pt eye contours, `1€` & IMU `35 m/s³` stabilizers, `<3 lux` ring-light, clinical ICU trials & product positioning. | **Role in Vakyam:** Native Android & CameraX pipeline, on-device Gemma 4 E2B (`LiteRT-LM`) + offline Whisper STT, `SensorHealthController`, Bolna v2 + Sarvam AI 11-language telephony, Cloud Run relay & [vakyam.duckdns.org](https://vakyam.duckdns.org). | **Role in Vakyam:** 4-group ambiguous keyboard (`5,009 EN` / `1,068 HI` words + bigrams), `HinglishDetector`, `Yes/No` gaze intercept, Blink-Only QWERTY fallback, and the `404`-test JVM suite. |
+| [LinkedIn](https://www.linkedin.com/in/satavsrujan/) · [GitHub](https://github.com/sruj08) · [Email](mailto:satavsrujan@gmail.com) | [LinkedIn](https://www.linkedin.com/in/harshad-dhavane-b60154310/) · [GitHub](https://github.com/harshadd-ops) · [Email](mailto:dhavaneharshad7@gmail.com) | [LinkedIn](https://www.linkedin.com/in/mridulbansal4/) · [GitHub](https://github.com/mridulbansal4) · [Email](mailto:mridulbansal4@gmail.com) |
 
 ---
 
@@ -143,12 +139,12 @@ Vakyam 2.0 opens with a 4-Act procedural splash ([`VakyamStartupSplashView`](app
 ![Vakyam 2.0 dark-room ring light in action](docs/assets/screenshots/v2/ring-light-darkroom-v2.png)
 *9. Dark-Room Ring Light (`LowLightPolicy`, `<3 lux`) — lights the patient's face evenly in a pitch-dark room while subtracting its own lux contribution.*
 
-### Additional core screens (`v1.0` iQOO 13 `adb` captures)
+### Additional core screens (`v1.0` reference captures)
 
 | | |
 |---|---|
 | ![Blink-only QWERTY Spell screen](docs/assets/screenshots/spell.png) | ![Sensor Health & telemetry panel](docs/assets/screenshots/sensor-health.png) |
-| **Spell (Blink-Only QWERTY)** — Row-then-key scanning ([`ScanningEngine`](app/src/main/java/com/demo/opencv/features/blinkkeyboard/ScanningEngine.kt), 350–1200 ms deliberate blink) | **Sensor Health** — Live thermal tier, battery °C, lux, CCT warm tint, and blink-rate simulation controls |
+| **Spell (Blink-Only QWERTY)** — Row-then-key scanning ([`ScanningEngine`](app/src/main/java/com/demo/opencv/features/blinkkeyboard/ScanningEngine.kt), 350–1200 ms deliberate blink) | **Sensor Health** — Live thermal tier, battery °C, lux, CCT warm tint, and blink-rate safeguards |
 
 ---
 
@@ -174,7 +170,7 @@ flowchart LR
 
 ## System architecture
 
-Model-View-Presenter across four asynchronous layers: CameraX frame analysis, SensorHealthController, on-device Edge AI (`GemmaManager` + `OfflineSpeechRecognizer`), and remote telephony (`BolnaManager` + `BolnaLiveBridge` + `PatientCalls`).
+Model-View-Presenter across four asynchronous layers: CameraX frame analysis, `SensorHealthController`, on-device Edge AI (`GemmaManager` + `OfflineSpeechRecognizer`), and remote telephony (`BolnaManager` + `BolnaLiveBridge` + `PatientCalls`).
 
 ```mermaid
 flowchart TB
@@ -228,6 +224,7 @@ flowchart TB
 
 ```text
 vakyam_bolna.ai/
+├── .github/workflows/ci-release-deploy.yml   # CI unit tests, APK GitHub Release, ghcr.io package & deploy
 ├── app/                                      # Android application (applicationId: com.vakyam.bolna, v2.0)
 │   ├── build.gradle                          #   minSdk 26 · targetSdk 34 · Java 17 + Kotlin 2.4
 │   ├── libs/                                 #   vendored sherpa-onnx AAR (offline Whisper STT)
@@ -238,7 +235,7 @@ vakyam_bolna.ai/
 │       │   │   ├── MainActivity.java                 # View: CameraX analyzer, tabs, overlays
 │       │   │   ├── Presenter.java                    # MVP gesture router
 │       │   │   ├── UserDataManager.java              # Settings, calibration templates & Bolna config
-│       │   │   ├── VakyamStartupSplashView.java      # 4-Act procedural startup lockup animation
+│       │   │   ├── VakyamStartupSplashView.java      # 4-Act procedural launch animation
 │       │   │   ├── VakyamLogoLockupDrawable.java     # Vector brand lockup on Home
 │       │   │   ├── AI/                               # GemmaManager · BolnaManager · BolnaLiveBridge
 │       │   │   │                                     #   BolnaCatalog · BolnaPayloads · BolnaExecution
@@ -256,7 +253,7 @@ vakyam_bolna.ai/
 │       │   │   ├── yesno/                            # YesNoQuestion · YesNoController · YesNoOverlay
 │       │   │   ├── rest/                             # RestController · RestOverlay
 │       │   │   ├── sensors/                          # SensorHealthController · ThermalPolicy · LowLightPolicy
-│       │   │   │                                     #   BatteryThermalMonitor · WarmTintPolicy · BlinkRateMonitor
+│       │   │   │                                     #   BatteryThermalMonitor · BatteryHeatGuard · WarmTintPolicy · BlinkRateMonitor
 │       │   │   ├── metrics/                          # TypingTest · TypingTrial · TrialReport (CSV export)
 │       │   │   ├── personal/                         # PersonalLexicon · PrefsLexiconStore
 │       │   │   ├── other/                            # AudioManager (TTS) · OfflineSpeechRecognizer
@@ -266,16 +263,17 @@ vakyam_bolna.ai/
 │       └── androidTest/                              # On-device Gemma inference test
 ├── opencv/                                   # Vendored OpenCV Android SDK 4.7.0
 ├── tools/
-│   ├── bolna_live_relay.py                   # Zero-dependency live-call HTTP relay (echo filter + yes/no turn sync)
-│   └── telemetry/                            # ADB sensor telemetry & stress scripts
-├── Dockerfile                                # Cloud Run container for tools/bolna_live_relay.py
+│   └── bolna_live_relay.py                   # Zero-dependency live-call HTTP relay (echo filter + yes/no turn sync)
+├── Dockerfile                                # Cloud Run / ghcr.io container for tools/bolna_live_relay.py
 ├── final_logo/                               # Official Vakyam brand lockups & vector assets
 └── docs/
-    ├── architecture/telephony.md             # 2-way telephony & SOS architecture plan
-    ├── sensors/                              # Design docs for thermal, battery & CCT safeguards
+    ├── architecture/
+    │   ├── telephony.md                      # Bolna v2 + Sarvam AI 2-way telephony & live relay architecture
+    │   └── sensors.md                        # Thermal, charging-heat, low-light ring & CCT eye-comfort architecture
     └── assets/
-        ├── events/                           # Award & Noble ICU validation photographs
-        └── screenshots/                      # Vakyam 2.0 (v2/) & Vakyam 1.0 iQOO 13 captures
+        ├── events/                           # YC × Bolna Bengaluru, iQOO Grand Finale Bengaluru & Noble ICU photos
+        ├── team/                             # Official Co-Innovator portraits
+        └── screenshots/                      # Vakyam 2.0 (v2/) & Vakyam 1.0 reference captures
 ```
 
 ---
@@ -339,7 +337,7 @@ Before calibration, [`NormalizedIrisEstimator`](app/src/main/java/com/demo/openc
 [`GemmaManager`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt) supports **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, ~2.6 GB) via **Google LiteRT-LM** (`GPU → CPU` with a real probe inference) alongside a zero-overhead deterministic fallback:
 
 - **Two-tier hardware design:** Budget `4 GB` smartphones (`₹7,000–₹10,000`) run the `<250 MB` Tier A core with deterministic `fallbackSentence()` (`water` → *"I would like some water, please."*, `paani` → *"Mujhe paani chahiye."*), while `8 GB+` devices run on-device **Gemma 4 E2B** sentence expansion (`1.36 s` logged CPU latency in testing).
-- **Testing flag transparency:** [`GemmaManager.kt`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt#L514) ships with `LOCAL_LLM_ENABLED = false` by default during cooler/lightweight phone testing; flip it to `true` after pushing `gemma-4-E2B-it.litertlm` to benchmark full on-device 2B inference.
+- **Testing flag transparency:** [`GemmaManager.kt`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt#L514) ships with `LOCAL_LLM_ENABLED = false` by default for lightweight phone builds; set `true` after pushing `gemma-4-E2B-it.litertlm` to run full on-device 2B inference.
 - **Guard rails:** Output is checked against blank strings, Devanagari leakage, bare keyword echoes, and `POWER_SAVER` thermal deferral.
 
 ---
@@ -353,7 +351,7 @@ Before calibration, [`NormalizedIrisEstimator`](app/src/main/java/com/demo/openc
 
 ## Sensor safeguards
 
-Full design notes live in [`docs/sensors/`](docs/architecture/sensors.md).
+Architecture specification: [`docs/architecture/sensors.md`](docs/architecture/sensors.md).
 
 | Safeguard | Reads | Action | Source |
 |---|---|---|---|
@@ -372,7 +370,7 @@ In-room speech stays completely offline. When a caregiver is out of earshot, Vak
 | Capability | How it works | Implementation |
 |---|---|---|
 | **Phone calls by eye** | Home **Call** / Finish **Call** (`POST /v2/call`), polled every `2 s` (`Queued → Ringing → On call → Done`) | [`BolnaManager.kt`](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [`PatientCalls.kt`](app/src/main/java/com/demo/opencv/calls/PatientCalls.kt) |
-| **Live-call relay & captions** | `tools/bolna_live_relay.py` (Deployable via `Dockerfile` to Cloud Run or `adb reverse` + tunnel) bridges `send_context_to_vakyam` & `wait_for_vakyam_reply`, filtering Bolna echo/fillers and rendering large gaze-paced captions | [`tools/bolna_live_relay.py`](tools/bolna_live_relay.py), [`BolnaLiveBridge.kt`](app/src/main/java/com/demo/opencv/AI/BolnaLiveBridge.kt), [`CaptionController.kt`](app/src/main/java/com/demo/opencv/calls/CaptionController.kt) |
+| **Live-call relay & captions** | `tools/bolna_live_relay.py` (Cloud Run container via `Dockerfile` or `adb reverse` + tunnel) bridges `send_context_to_vakyam` & `wait_for_vakyam_reply`, filtering Bolna echo/fillers and rendering large gaze-paced captions | [`tools/bolna_live_relay.py`](tools/bolna_live_relay.py), [`BolnaLiveBridge.kt`](app/src/main/java/com/demo/opencv/AI/BolnaLiveBridge.kt), [`CaptionController.kt`](app/src/main/java/com/demo/opencv/calls/CaptionController.kt) |
 | **Dynamic Yes/No & Talk switching** | Mid-call caregiver questions automatically open **YES / NO** (`yes_no`) or **Talk** (`open`) and speak the patient's reply back on the live PSTN call | [`PatientCalls.kt`](app/src/main/java/com/demo/opencv/calls/PatientCalls.kt), [`YesNoController.kt`](app/src/main/java/com/demo/opencv/yesno/YesNoController.kt) |
 | **Inbound Envoy & ETA** | Polls inbound agent executions (`15 s`) behind CG-NAT; `report_eta_to_vakyam` pins arrival ETA onto Home | [`BolnaManager.kt`](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [`HelpStatus.kt`](app/src/main/java/com/demo/opencv/AI/HelpStatus.kt) |
 | **SOS & human handoff** | Urgent distress phrases / Finish `SOS` trigger `transfer_call` to the emergency contact + optional alert webhook | [`SosRequester.kt`](app/src/main/java/com/demo/opencv/AI/SosRequester.kt), [`DistressPhrases.kt`](app/src/main/java/com/demo/opencv/calls/DistressPhrases.kt) |
@@ -386,18 +384,28 @@ python tools/bolna_live_relay.py --port 8765 --hold-seconds 9.0
 adb reverse tcp:8765 tcp:8765
 cloudflared tunnel --url http://localhost:8765
 
-# Option B: Deploy zero-dependency relay to Google Cloud Run
+# Option B: Deploy zero-dependency relay via Docker / Cloud Run / GHCR
 docker build -t vakyam-bolna-relay .
 ```
 
-1. Add `BOLNA_API_KEY` (and optional `BOLNA_LIVE_BRIDGE_URL`) in `local.properties` or `.env` (both gitignored) or paste in **Settings → Phone calls by eye**.
+1. Add `BOLNA_API_KEY` (and optional `BOLNA_LIVE_BRIDGE_URL`) in `local.properties` or `.env` (both gitignored) or enter them in **Settings → Phone calls by eye**.
 2. Tap **Provision / update agents** to create Outbound & Inbound Envoy agents from code, or toggle **Demo simulation** for offline scripted walkthroughs.
+
+---
+
+## Deployments, releases & packages
+
+| Surface | Target | What ships |
+|---|---|---|
+| **Web Portal (Production Deployment)** | [**https://vakyam.duckdns.org**](https://vakyam.duckdns.org) | Live Vakyam showcase, multilingual clinical brief (English/Marathi) & `llms.txt`, linked under GitHub **Deployments** (`production`) |
+| **Android APK (Releases)** | [**GitHub Releases (`v2.0`)**](https://github.com/harshadd-ops/vakyam_bolna.ai/releases) | Pre-built Android APK artifacts (`com.vakyam.bolna`, `minSdk 26`) with zero embedded API keys |
+| **Live Relay Container (Packages / CI)** | [`.github/workflows/ci-release-deploy.yml`](.github/workflows/ci-release-deploy.yml) | Automated Gradle unit test gate (`404` tests), APK release builder & `ghcr.io` container pipeline for [`Dockerfile`](Dockerfile) |
 
 ---
 
 ## Visual gallery
 
-All ten iQOO 13 `adb` reference captures (`v1.0`) remain available under [`docs/assets/screenshots/`](docs/assets/screenshots/) alongside Vakyam 2.0 captures in [`docs/assets/screenshots/v2/`](docs/assets/screenshots/v2/):
+All ten `v1.0` reference captures remain available under [`docs/assets/screenshots/`](docs/assets/screenshots/) alongside Vakyam 2.0 captures in [`docs/assets/screenshots/v2/`](docs/assets/screenshots/v2/):
 
 | | |
 |---|---|
@@ -421,13 +429,13 @@ All ten iQOO 13 `adb` reference captures (`v1.0`) remain available under [`docs/
 | **Offline Speech** | Android `SpeechRecognizer` + Whisper (`base`, int8) via `sherpa-onnx` `1.13.8` + Android `TextToSpeech` |
 | **2-Way Telephony** | Bolna v2 REST API + Sarvam AI (`saaras:v4` STT, `bulbul:v3` TTS) + Python `bolna_live_relay.py` (`Dockerfile`) |
 | **Storage & Charts** | Jetpack DataStore · SharedPreferences · MPAndroidChart `3.1.0` |
-| **Tests** | JUnit 4 (`404` passing JVM tests across `46` files) + Android instrumentation test |
+| **Tests & CI** | JUnit 4 (`404` passing JVM tests across `46` files) + GitHub Actions CI/Release workflow |
 
 ---
 
 ## Installation
 
-Prerequisites: **Android Studio** (or Android SDK command-line tools) with **JDK 17**, and an **Android 8.0+** phone with USB debugging enabled.
+Install the pre-built APK directly from **[GitHub Releases](https://github.com/harshadd-ops/vakyam_bolna.ai/releases)**, or build from source with **JDK 17** and an **Android 8.0+** phone:
 
 ```bash
 git clone https://github.com/harshadd-ops/vakyam_bolna.ai.git
@@ -475,29 +483,11 @@ adb push base-encoder.int8.onnx base-decoder.int8.onnx base-tokens.txt \
 
 | Command | Purpose |
 |---|---|
-| `.\gradlew.bat :app:assembleDebug` | Build the debug APK (`app/build/outputs/apk/debug/`) |
+| `.\gradlew.bat :app:assembleDebug` | Build debug APK (`app/build/outputs/apk/debug/`) |
+| `.\gradlew.bat :app:assembleRelease` | Build release APK (`app/build/outputs/apk/release/`) |
 | `.\gradlew.bat :app:installDebug` | Build and install on connected phone |
 | `.\gradlew.bat :app:testDebugUnitTest` | Run all **404** JVM unit tests (`46` files) |
 | `.\gradlew.bat :app:connectedDebugAndroidTest` | Run on-device Gemma inference instrumentation test |
-
----
-
-## Debug hooks
-
-```bash
-# Test sentence expansion
-adb shell am broadcast -a com.vakyam.debug.GEMMA --es keywords "paani, thanda" --es language Hinglish
-
-# Inject caregiver question context or speak directly
-adb shell am broadcast -a com.vakyam.debug.SPEAK --es context "What would you like to eat?"
-adb shell am broadcast -a com.vakyam.debug.SPEAK --es text "Mujhe paani chahiye"
-
-# Inject CCT / thermal / battery telemetry
-adb shell am broadcast -a com.vakyam.debug.SENSOR --ef cct 2700
-adb shell cmd thermalservice override-status 3
-adb shell dumpsys battery set temp 460
-adb shell cmd thermalservice reset && adb shell dumpsys battery reset
-```
 
 ---
 
@@ -523,19 +513,11 @@ All vision, dwell, sensor, dictionary, blink, live-bridge, and Bolna payload log
 
 ---
 
-## Roadmap
+## Architecture docs
 
-- **Hardware Maker-Lab Kit (`<₹800` BOM):** Universal 3D-printed bed-rail / ALIMCO wheelchair phone mount (`<₹500`) + ESP32/BLE caregiver emergency room-bell (`<₹300`).
-- **Clinical Marathi & Indic Expansion:** Marathi lexicon, bigrams, and multi-patient clinical trials across Pune neuro-rehab centers.
-- **Release & Distribution:** Signed release APK with R8 shrinking, in-app model downloader, and root open-source `LICENSE`.
-
----
-
-## Documentation
-
-- **Bolna Integration Architecture:** [docs/architecture/telephony.md](docs/architecture/telephony.md)
-- **Sensor Safeguards:** [docs/architecture/sensors.md](docs/architecture/sensors.md)
-- **Telemetry & Relay Tools:** [tools/telemetry/README.md](tools/telemetry/README.md) · [tools/bolna_live_relay.py](tools/bolna_live_relay.py)
+- **Telephony & Live Relay Architecture:** [`docs/architecture/telephony.md`](docs/architecture/telephony.md)
+- **Adaptive Sensor Safeguards Architecture:** [`docs/architecture/sensors.md`](docs/architecture/sensors.md)
+- **Live Relay Server & Container:** [`tools/bolna_live_relay.py`](tools/bolna_live_relay.py) · [`Dockerfile`](Dockerfile)
 
 ---
 
@@ -556,5 +538,5 @@ No root `LICENSE` file has been added to this repository yet. Third-party compon
 
 <div align="center">
 <br/>
-<sub><b>Vakyam 2.0</b> · Gaze → Keywords → Sentence → Voice &amp; 2-Way Call</sub>
+<sub><b>Vakyam 2.0</b> · <a href="https://vakyam.duckdns.org">vakyam.duckdns.org</a> · Gaze → Keywords → Sentence → Voice &amp; 2-Way Call</sub>
 </div>

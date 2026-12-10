@@ -1,0 +1,111 @@
+name: Build, Release & Deploy Vakyam
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  deployments: write
+
+jobs:
+  unit-tests:
+    name: JVM Unit Tests & Android Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run 404 JVM unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Build Android APKs (clean environment, no bundled API keys)
+        run: ./gradlew :app:assembleDebug :app:assembleRelease
+
+      - name: Package APK outputs
+        run: |
+          mkdir -p build/release-apks
+          cp app/build/outputs/apk/debug/app-debug.apk build/release-apks/vakyam-v2.0-universal.apk
+          cp app/build/outputs/apk/release/*.apk build/release-apks/
+
+      - name: Upload APK build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vakyam-apks
+          path: build/release-apks/*.apk
+
+  publish-package-and-release:
+    name: Publish APK Release & Container Package
+    needs: unit-tests
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: vakyam-apks
+          path: dist/
+
+      - name: Resolve release tag
+        id: meta
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v2.0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release with Android APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Vakyam ${{ steps.meta.outputs.tag }}
+          files: dist/*.apk
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Bolna Live Relay Package (ghcr.io)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/vakyam-bolna-relay:latest
+            ghcr.io/${{ github.repository_owner }}/vakyam-bolna-relay:${{ steps.meta.outputs.tag }}
+
+  deploy-production:
+    name: Record Production Web Deployment
+    needs: publish-package-and-release
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://vakyam.duckdns.org
+    steps:
+      - name: Verify live portal health
+        run: curl -fsSL https://vakyam.duckdns.org > /dev/null
