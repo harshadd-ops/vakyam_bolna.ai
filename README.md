@@ -1,574 +1,412 @@
 <div align="center">
 
-<img src="app/src/main/ic_launcher-playstore.png" alt="Vakyam logo" width="180"/>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="final_logo/vakyam_clean_horizontal_lockup.png" />
+  <source media="(prefers-color-scheme: light)" srcset="final_logo/vakyam_clean_light_master.png" />
+  <img src="final_logo/vakyam_clean_horizontal_lockup.png" alt="Vakyam (वाक्यम्) logo" width="460"/>
+</picture>
 
-# Vakyam
+# Vakyam (v2.0)
 
-<sub>वाक्यम् · <i>sentence</i></sub>
+<sub>वाक्यम् · <i>sentence</i> · <b>Gaze → Keywords → Sentence → Voice &amp; 2-Way Call</b></sub>
 
-<br/>
+<br/><br/>
 
-**Gaze → Keywords → Sentence → Voice**
-
-An Android AAC app for people who cannot speak or move. The front camera reads six eye
-gestures, an ambiguous keyboard turns them into keywords, an on-device Gemma model expands
-the keywords into a full sentence, and the phone says it aloud - in English or Hinglish,
-with no cloud and no extra hardware.
+An indigenous Android Augmentative and Alternative Communication (AAC) system for people who cannot speak or move. Using only a smartphone front camera, **Vakyam 2.0** reads six eye gestures, turns single-gesture keywords into natural **English or Hinglish** sentences completely offline, speaks them aloud in the room, and places live **two-way multilingual caregiver phone calls across 11 Indian languages** — with zero infrared trackers or dedicated assistive hardware.
 
 <br/>
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B_(API_26)-3ddc84?style=for-the-badge&logo=android&logoColor=white)](https://developer.android.com/)
-[![On-device LLM](https://img.shields.io/badge/LLM-100%25_on--device-1f9d6b?style=for-the-badge)](#on-device-sentence-generation)
-[![Languages](https://img.shields.io/badge/Languages-English_·_Hinglish-cc66ff?style=for-the-badge)](#english-and-hinglish)
+[![Vakyam 2.0](https://img.shields.io/badge/Release-Vakyam_2.0-1e3a8a?style=for-the-badge)](#vakyam-20-product-walkthrough)
+[![Unit Tests](https://img.shields.io/badge/Unit_Tests-404%2F404_Passing-15803d?style=for-the-badge)](#testing)
+[![Call Languages](https://img.shields.io/badge/Call_Languages-11_Indian_Languages-0f766e?style=for-the-badge)](#building-with-bolna)
+
+<br/>
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7f52ff?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Java 17](https://img.shields.io/badge/Java-17-e76f00?logo=openjdk&logoColor=white)](https://openjdk.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.7.0-5c3ee8?logo=opencv&logoColor=white)](https://opencv.org/)
-[![ML Kit](https://img.shields.io/badge/ML_Kit-Face_Detection-4285f4?logo=google&logoColor=white)](https://developers.google.com/ml-kit/vision/face-detection)
+[![ML Kit](https://img.shields.io/badge/ML_Kit-Face_Detection_16.1.5-4285f4?logo=google&logoColor=white)](https://developers.google.com/ml-kit/vision/face-detection)
 [![LiteRT-LM](https://img.shields.io/badge/LiteRT--LM-0.17.1-ff6f00)](https://ai.google.dev/edge/litert)
 [![Gemma 4 E2B](https://img.shields.io/badge/Gemma-4_E2B-1a73e8)](https://ai.google.dev/gemma)
 [![sherpa-onnx](https://img.shields.io/badge/sherpa--onnx-Whisper_1.13.8-0f766e)](https://github.com/k2-fsa/sherpa-onnx)
+[![Bolna AI](https://img.shields.io/badge/Bolna_v2-Sarvam_AI_Telephony-1e3a8a)](https://www.bolna.ai/)
+
+<br/>
+
+**[Watch Vakyam 2.0 Demo (2:33)](https://www.youtube.com/watch?v=wd7TTx1g3bE)** ·
+**[Watch Vakyam 1.0 + Bedside Trial (4:51)](https://www.youtube.com/watch?v=-g4dIs63R34)** ·
+**[ICU / Bedside Short (0:32)](https://youtube.com/shorts/Bg2RnMts7lc)**
 
 </div>
 
 ---
 
-> **The patient must never speak a bare word.** Whatever the model returns - nothing, an echo
-> of the keywords, the wrong script, or a timeout - Vakyam still produces a complete,
-> first-person sentence, and it never needs a network connection to do so.
+> **The patient must never speak a bare word.** Whatever the local model returns — nothing, an echo of the keywords, the wrong script, or a timeout — Vakyam still produces a complete, first-person sentence completely offline. And when the caregiver is in another room or at work, a single glance places a live two-way phone call across 11 Indian languages.
 
-> **Note on this README.** Every number below (dwell times, thresholds, frame rates, model
-> sizes) is read from the source in this repository, with the file linked next to it. Every
-> screenshot was captured over `adb` from the app running on an iQOO 13, cropped to remove the
-> system status bar; nothing is mocked.
+> **Verification note.** Every threshold, dwell window, test count (`404/404` unit tests passing in `5.226s` across `46` test files), and class reference below is verified directly against the repository source (`com.vakyam.bolna`, v2.0). Vakyam 2.0 UI screenshots (`docs/assets/screenshots/v2/`) are captured from the live [Vakyam 2.0 Demo](https://www.youtube.com/watch?v=wd7TTx1g3bE), Vakyam 1.0 reference captures (`docs/assets/screenshots/`) were captured over `adb` on an iQOO 13, and event/clinical photos (`docs/assets/events/`) are unedited photographs.
 
 ---
 
 ## Table of contents
 
-- [Overview](#overview) · [Why this is different](#why-this-is-different)
-- [Product walkthrough](#product-walkthrough) · [A complete conversation](#a-complete-conversation)
+- [Overview](#overview) · [Why this is different](#why-this-is-different) · [Awards, recognition & clinical validation](#awards-recognition--clinical-validation)
+- [Co-Innovators](#co-innovators) · [Vakyam 2.0 product walkthrough](#vakyam-20-product-walkthrough) · [End-to-end conversation & call flow](#end-to-end-conversation--call-flow)
 - [System architecture](#system-architecture) · [Repository structure](#repository-structure) · [The gaze pipeline](#the-gaze-pipeline)
 - [Algorithms](#algorithms) · [On-device sentence generation](#on-device-sentence-generation) · [English and Hinglish](#english-and-hinglish)
-- [Sensor safeguards](#sensor-safeguards) · [Visual gallery](#visual-gallery) · [Technology stack](#technology-stack)
-- [Installation](#installation) · [Running](#running) · [Debug hooks](#debug-hooks)
-- [Feature matrix](#feature-matrix) · [Testing](#testing) · [Roadmap](#roadmap)
-- [Documentation](#documentation) · [Acknowledgements](#acknowledgements) · [License](#license)
+- [Sensor safeguards](#sensor-safeguards) · [Building with Bolna](#building-with-bolna) · [Visual gallery](#visual-gallery)
+- [Technology stack](#technology-stack) · [Installation](#installation) · [Running](#running) · [Debug hooks](#debug-hooks)
+- [Feature matrix](#feature-matrix) · [Testing](#testing) · [Roadmap](#roadmap) · [Documentation](#documentation) · [License](#license)
 
 ---
 
 ## Overview
 
-People with ALS, motor neuron disease and similar conditions often lose speech and limb
-movement while keeping control of their eyes. Dedicated eye-tracking communicators exist, but
-they need an infrared tracker, a mounted tablet and a budget most families do not have.
+People with ALS, motor neuron disease, brainstem stroke, cerebral palsy, or ICU tracheostomy often lose speech and limb movement while retaining eye control. Dedicated infrared eye-tracking rigs (such as Tobii Dynavox) cost ₹3.5–12+ lakh, wash out in bright sunlight, and rely on English-first UIs.
 
-**Vakyam** (वाक्यम्, Sanskrit for *sentence*) does the same job with the phone already in the
-house. The front camera watches the eyes; the patient looks **left, right, up, up-left,
-up-right, or closes their eyes** to pick one of six on-screen options. That is the entire
-input vocabulary - six gestures - and everything else in the app exists to get the most
-language out of them.
+**Vakyam** (वाक्यम्, Sanskrit for *sentence*) turns an everyday **Android 8.0+** smartphone into a complete clinical communication system:
 
-Typing letter by letter with six gestures is slow, so Vakyam asks for less. The patient picks
-a few **keywords** on a four-group ambiguous keyboard, and an on-device **Gemma 4 E2B** model
-expands them into a natural sentence that answers whatever the caregiver just asked. The
-phone then speaks it.
+1. **Six-gesture bedside communication:** The front camera tracks **left, right, up, up-left, up-right, and deliberate eye closure** (plus a **Blink-Only QWERTY** fallback for users who cannot hold directional gaze).
+2. **Keywords → Full Sentence (100% Offline):** Instead of slow letter-by-letter typing, the patient selects keywords on a four-group ambiguous keyboard (`1 gesture per letter`), and an on-device **Gemma 4 E2B** model (or instant deterministic `fallbackSentence()` on budget 4 GB phones) expands them into a complete English or Hinglish sentence — contextualized by what the caregiver just said via **on-device Whisper**.
+3. **Voice Beyond the Room (`Bolna v2 + Sarvam AI`):** When the caregiver is in the kitchen or away at work, looking right on Finish — or choosing **Call** / **Talk** from Home — places a live **two-way PSTN phone call in 11 Indian languages**, displays real-time caregiver speech captions on screen, switches dynamically between **Yes/No** and full-keyboard replies mid-call, and supports eye-triggered **SOS transfer**.
 
 ---
 
 ## Why this is different
 
-| | Typical camera-based AAC | **Vakyam** |
-|---|---|---|
-| Hardware | IR tracker or mounted tablet | **any Android 8.0+ phone**, front camera only |
-| Sentence building | letter by letter | **keywords → full sentence** by an on-device LLM |
-| Connectivity | cloud speech / cloud LLM | **fully offline**: Gemma via LiteRT-LM, Whisper via sherpa-onnx |
-| Language | English | **English and Hinglish**, detected per utterance, spoken in the matching voice |
-| Hand-held / in transit | assumes a fixed mount | **IMU circuit breaker**, 1€ filter, scale-invariant iris ratios |
-| Accidental input | fixed frame counts | **time-based dwell** that ignores blinks, glances and return saccades |
-| Long sessions | none | **thermal tiers, charging-heat alarm, low-light ring, warm tint, blink-rate rest reminder** |
-| Personalisation | static dictionary | **personal lexicon** shared by every input mode |
-| Evidence | anecdotal | built-in **typing-speed test** (WPM, error %, selections per character) with CSV export |
+| Capability | Typical camera-based AAC | Imported IR eye-trackers | **Vakyam 2.0** |
+|---|---|---|---|
+| **Hardware** | Mounted tablet or head tracking | ₹3.5L–₹12L+ dedicated IR rig | **Any Android 8.0+ phone**, front camera only |
+| **Sentence building** | Letter-by-letter or fixed 20-phrase grid | Small gaze keys | **1-gesture/letter ambiguous keyboard → full LLM sentence** |
+| **Offline edge AI** | Cloud-only or none | Desktop OS | **100% offline in-room**: Gemma 4 E2B (`LiteRT-LM`) + Whisper (`sherpa-onnx`) + `<250 MB` Tier A fallback |
+| **Indian languages** | Primarily English | Primarily English | **English & Hinglish** offline; **11 Indian languages** (`16` Sarvam `bulbul:v3` voices) on live calls |
+| **Remote caregiver calling** | Impossible (in-room speaker only) | No 2-way PSTN voice agent | **Live Bolna v2 + Sarvam 2-way PSTN calls**, real-time captions, `Yes/No` mid-call intercept & **SOS `transfer_call`** |
+| **Hand-held & dark ICU** | Breaks on pillow sag or dark room | IR fails in sunlight | **Zero-mean MSE**, `35 m/s³` IMU jerk breaker, `1€` filter, **3 lux dark-room ring light** & `RestController` |
+| **Long-session safety** | None | Hardware fan | **Thermal tiers, 42 °C / 45 °C charging-heat alarm, 2700 K warm tint, blink-rate rest reminder** |
+| **Verification** | Anecdotal | Proprietary | **404/404 JVM unit tests** (`46` files), built-in WPM/SPC typing test with CSV export & Noble ICU trials |
 
 ---
 
-## Product walkthrough
+## Awards, recognition & clinical validation
 
-The top bar has six destinations. Every gaze target can also be tapped, so a caregiver can
-always step in.
-
-### 1 - Calibrate
-
-Six looks, captured automatically: straight, left, right, up, left-up, right-up. The app
-speaks each instruction, waits for the gaze to hold steady, beeps, and stores one eye-crop
-template per eye per direction.
-
-![Calibration: the six captured eye templates and the live status line](docs/assets/screenshots/calibrate.png)
-
-- **Hands-free capture:** [`CalibrationStabilityGate`](app/src/main/java/com/demo/opencv/vision/CalibrationStabilityGate.kt)
-  captures a step once the smoothed iris position has been steady for 400 ms, after a 700 ms
-  settle. It subtracts gyro-explained movement so a hand-held phone still calibrates, and
-  becomes more lenient each time a step has to be re-prompted.
-- **No duplicate templates:** [`CalibrationTemplateCheck`](app/src/main/java/com/demo/opencv/vision/CalibrationTemplateCheck.kt)
-  rejects a capture that looks like an earlier one, so "up" can never be stored while the
-  patient was still looking straight.
-- **Live status:** "Face not found", "Keep your eyes open", "Hold the phone still",
-  "Move your eyes further in that direction".
-
-### 2 - Type
-
-The main screen. Six options, one per gesture, in two alternating layers:
-
-| Gesture | Letter layer | Word layer |
+| Event / Milestone | Outcome & Prize | Scale & Verified Context |
 |---|---|---|
-| Left-up | `ABCDEF` | word 1 |
-| Right-up | `GHIJKLM` | word 2 |
-| Left | `NOPQRST` | word 3 |
-| Right | `UVWXYZ` | next page |
-| Up | delete | finish |
-| Eyes closed | switch layer | switch layer |
+| **vivo × iQOO Hackathon 2026 — National Grand Finale** *(Bengaluru)* | **1st Runner-Up (Student Track) · ₹2,00,000** | Selected Top 3 out of **60,000+ registrations** nationwide (`₹40L+` total pool); built Vakyam's on-device core across the 48-hour Grand Finale. |
+| **vivo × iQOO Hackathon 2026 — Pune City Battle** *(Pune)* | **2nd Runner-Up (Student Track) · ₹50,000** | Top 3 out of **105 on-site builders** at WeWork EON IT Park (`Origo` zero-GPS IMU navigator), winning the Wild Card ticket to Bengaluru. |
+| **Y Combinator × Bolna Symphony 2026 ("Path to YC")** *(Bengaluru)* | **Top 5 Finalist & Gold Builder Award · ₹60,000** | Competed against **2,000+ open-bracket registrations** (funded startups & industry teams, no student track) at The LaLiT Ashok; earned 1-on-1 YC GP interview eligibility. |
+| **Health-a-thon 2026 by IIT Bombay** *(KCDH & Koita Foundation)* | **First Runner-Up (Diabetes Care Track) · ₹2,50,000** | **4,700+ registrations** (`470+` ideas, `₹54,00,000+` prize pool) co-hosted by Koita Centre for Digital Health (IIT Bombay) with OpenAI, Sarvam, NCG, RSSDI & FOGSI. |
+| **Pune Agri Hackathon 2026** *(Government of Maharashtra)* | **Runner-Up · ₹15,00,000 Prize Tier** | **2,000+ teams worldwide** (`KrishiSahAI` / `KrishiPrabandh`); felicitated on stage by **Hon. CM Shri Devendra Fadnavis** *(ceremonial cheque photo shows ₹7,50,000 share)*. |
+| **TechFiesta '26 International** *(PICT Pune)* | **1st Rank (Global Winner)** | **700+ international & national teams** (`₹3,50,000+` prize pool) in a 24-hour multi-domain build. |
+| **VOIS Innovation Marathon 2.0** *(Vodafone Intelligent Solutions)* | **National Winner** | **630+ university teams nationwide** (`₹2,00,000` prize pool); listed on VOIS Top Teams portal (`Team 15 · Srujan Satav · PICT`). |
+| **Noble Hospital Pune ICU & ALS Bedside Validation** | **Clinical Bedside Proof** | Validated at **Noble Hospital, Pune (ICU Beds 27 & 29)** and with a late-stage ALS home patient (`v1.0` supine trial). |
 
-![Type, letter layer: four letter groups, Switch and Delete](docs/assets/screenshots/type-letters.png)
-
-Each tile carries an eye badge whose pupil shows where to look. After the five gestures for
-`water` (`U-Z A-F N-T A-F N-T`), closing the eyes switches to the word layer, where the
-matching words are waiting:
-
-![Type, word layer: water, veteran and vendor offered for the same group sequence](docs/assets/screenshots/type-words.png)
-
-Each letter costs **one gesture**: the patient picks the *group*, not the letter, and
-[`BlurryInput`](app/src/main/java/com/demo/opencv/textEntry/BlurryInput.java) resolves the
-group sequence against the dictionary (see [ambiguous keyboard](#four-group-ambiguous-keyboard)).
-Each chosen word becomes a keyword, and after every word Gemma regenerates the sentence shown
-under the keys. **Finish** opens a two-option screen: speak the sentence, or go back.
-
-![Finish screen: the sentence with Speak and Back](docs/assets/screenshots/type-finish.png)
-
-Three text-entry modes are available in Settings: *letter by letter* (a two-step keyboard in
-[`KeyboardManager`](app/src/main/java/com/demo/opencv/textEntry/KeyboardManager.java) that can
-spell anything, including names), *ambiguous keyboard only*, and *ambiguous keyboard + LLM*.
-
-### 3 - Hear the question
-
-The record button transcribes what the caregiver says and feeds it to the model as
-**context**, so the keywords `chicken` after "What do you want for dinner?" become
-*"I want to have chicken for dinner."* Online it uses Android's `SpeechRecognizer`; offline,
-or when the system recogniser fails, [`OfflineSpeechRecognizer`](app/src/main/java/com/demo/opencv/other/OfflineSpeechRecognizer.kt)
-records 16 kHz audio and transcribes it with Whisper on the device.
-
-![One keyword plus the question heard becomes a full sentence](docs/assets/screenshots/type-sentence.png)
-
-> Here the single keyword `water` and the question *"What would you like to drink?"* became
-> *"I would like some water, please."* - generated by Gemma on the phone's CPU in 1.36 s
-> (`GemmaTiming` log for this exact capture).
-
-### 4 - Yes / No
-
-If the sentence the caregiver said is a yes/no question, typing is skipped entirely: a
-full-screen **YES** (look left) and **NO** (look right) take over, with "back to typing" on
-look-up. [`YesNoQuestion`](app/src/main/java/com/demo/opencv/yesno/YesNoQuestion.kt) decides
-this from sentence structure alone, in English ("are you…", "do you…") and Hinglish
-("…hai kya", "…na"), and steps aside for question words and either/or choices.
-
-### 5 - Quick chat
-
-Five categories - basic needs, emotions, surroundings, activities, medical needs - of
-ready-made sentences reachable in two gestures, plus **My phrases**: sentences the patient
-has actually spoken before, learned automatically.
+### Event & clinical validation gallery
 
 | | |
 |---|---|
-| ![Quick chat categories](docs/assets/screenshots/quick-chat.png) | ![Basic needs phrases](docs/assets/screenshots/quick-chat-phrases.png) |
-| **Categories** - one gesture each | **Basic needs** - one more gesture speaks the sentence |
-
-### 6 - Spell (blink keyboard)
-
-A second input method for users who can blink reliably but cannot hold a directional gaze. A
-QWERTY grid is scanned row by row, then key by key
-([`ScanningEngine`](app/src/main/java/com/demo/opencv/features/blinkkeyboard/ScanningEngine.kt));
-a deliberate blink of 350-1200 ms selects. Blinks under 250 ms are treated as involuntary and
-ignored, and holding the eyes closed for 1.8 s pauses scanning
-([`BlinkDetector`](app/src/main/java/com/demo/opencv/features/blinkkeyboard/BlinkDetector.kt)).
-The closed-eye threshold adapts to each user's own open-eye aspect ratio.
-
-![Spell: QWERTY row scanning with the middle row highlighted](docs/assets/screenshots/spell.png)
-
-### 7 - Data and Settings
-
-**Data** shows the gaze input log and runs the [typing-speed test](#typing-speed-test).
-**Settings** holds language, text-entry mode, sensitivity and lighting threshold, plus a live
-**Sensor Health** panel and buttons that simulate a dark room, hot phone, hot charger, warm
-light and tired eyes.
-
-![Settings: sensor test buttons and the live Sensor Health panel](docs/assets/screenshots/sensor-health.png)
-
-With **Dark room** switched on, the low-light policy draws a soft white ring round the screen
-edge to light the face for the camera:
-
-![Ring light: a white frame around the Type screen in a dark room](docs/assets/screenshots/ring-light.png)
+| ![vivo x iQOO Hackathon 2026 Grand Finale Bengaluru — ₹2,00,000 1st Runner-Up](docs/assets/events/iqoo-grand-finale-2lakh.png) | ![Y Combinator x Bolna Symphony 2026 — Top 5 Finalist & ₹60,000 Gold Builder Award](docs/assets/events/yc-bolna-symphony-award.png) |
+| **vivo × iQOO Hackathon 2026 Grand Finale (Bengaluru)** — `₹2,00,000` 1st Runner-Up out of `60,000+` entries (`Vakyam`) | **Y Combinator × Bolna Symphony 2026 (Bengaluru)** — Top 5 Finalist & `₹60,000` Gold Builder Award out of `2,000+` open entries |
+| ![vivo x iQOO Hackathon 2026 Pune City Battle — ₹50,000 2nd Runner-Up](docs/assets/events/iqoo-pune-city-50k.jpg) | ![Health-a-thon 2026 by IIT Bombay — ₹2,50,000 First Runner-Up](docs/assets/events/iitb-healthathon-250k.jpg) |
+| **vivo × iQOO Hackathon 2026 Pune City Battle** — `₹50,000` 2nd Runner-Up & Bengaluru Wild Card (`Sep 6, 2026`) | **Health-a-thon 2026 by IIT Bombay (KCDH)** — `₹2,50,000` First Runner-Up, Diabetes Care Track (`Nov 28, 2026`) |
+| ![Pune Agri Hackathon 2026 — Felicitated by Hon. CM Devendra Fadnavis](docs/assets/events/pune-agri-cm-fadnavis.png) | ![Noble Hospital Pune ICU Bed 27 — Bedside Patient Validation](docs/assets/events/noble-hospital-icu-bed27.png) |
+| **Pune Agri Hackathon 2026 (Govt. of Maharashtra)** — Felicitated by Hon. CM Shri Devendra Fadnavis (`₹15L` tier / `₹7.5L` cheque shown) | **Noble Hospital, Pune (ICU Bed 27)** — Bedside validation with an intubated ICU patient (`0:32` clip in [YouTube Short](https://youtube.com/shorts/Bg2RnMts7lc)) |
 
 ---
 
-## A complete conversation
+## Co-Innovators
+
+Built at **Pune Institute of Computer Technology (PICT), Pune**:
+
+| Co-Innovator | Discipline | Core Ownership in Vakyam | Profiles |
+|---|---|---|---|
+| **Srujan Satav** | B.E. ENTC (3rd Year) | Computer Vision, OpenCV Zero-Mean MSE Gaze Tracker, ML Kit 16-pt Pipeline, `1€` & IMU Stabilizers, `<3 lux` Ring-Light | [LinkedIn](https://www.linkedin.com/in/satavsrujan/) · [GitHub](https://github.com/sruj08) · [Email](mailto:satavsrujan@gmail.com) |
+| **Harshad Dhavane** | B.E. ENTC (3rd Year) | On-Device `Gemma 4 E2B` (`LiteRT-LM`) + `Whisper` STT, `SensorHealthController`, Bolna v2 + Sarvam AI 11-Language Telephony & Live Relay | [LinkedIn](https://www.linkedin.com/in/harshad-dhavane-b60154310/) · [GitHub](https://github.com/harshadd-ops) · [Email](mailto:dhavaneharshad7@gmail.com) |
+| **Mridul Bansal** | B.E. Comp. Engg. (3rd Year) | 4-Group Ambiguous Keyboard (`5,009 EN` / `1,068 HI`), `HinglishDetector`, `Yes/No` Loop, Blink QWERTY, `404` JVM Unit Tests & ICU Trials | [LinkedIn](https://www.linkedin.com/in/mridulbansal4/) · [GitHub](https://github.com/mridulbansal4) · [Email](mailto:mridulbansal4@gmail.com) |
+
+---
+
+## Vakyam 2.0 product walkthrough
+
+Vakyam 2.0 opens with a 4-Act procedural splash ([`VakyamStartupSplashView`](app/src/main/java/com/demo/opencv/VakyamStartupSplashView.java)) that morphs directly into the **three-way Warm-Cream Home Hub** ([`home_page_display`](app/src/main/java/com/demo/opencv/fragments/home_page_display.java)): **Look Up (`Call`)**, **Look Left (`Quick chat`)**, **Look Right (`Talk`)**. Every gaze target can also be tapped so a caregiver can always step in.
+
+| | |
+|---|---|
+| ![Vakyam 2.0 Home Hub: Call, Quick chat, Talk](docs/assets/screenshots/v2/home-v2.png) | ![Vakyam 2.0 Calibrate: 6 eye templates](docs/assets/screenshots/v2/calibrate-v2.png) |
+| **1. Three-way Home Hub** — `Call` (Up), `Quick chat` (Left), `Talk` (Right) + `Calibrate` / `Settings` | **2. Hands-free Calibration** — Six eye crops captured via [`CalibrationStabilityGate`](app/src/main/java/com/demo/opencv/vision/CalibrationStabilityGate.kt) & [`CalibrationTemplateCheck`](app/src/main/java/com/demo/opencv/vision/CalibrationTemplateCheck.kt) |
+| ![Vakyam 2.0 Quick Chat clinical phrases](docs/assets/screenshots/v2/quick-chat-v2.png) | ![Vakyam 2.0 Yes/No caregiver call intercept](docs/assets/screenshots/v2/yes-no-call-v2.png) |
+| **3. Quick Chat (2 Glances)** — Clinical, basic, emotion & `My phrases` cards with optional caregiver call prompt | **4. Instant Yes / No Intercept** — [`YesNoQuestion`](app/src/main/java/com/demo/opencv/yesno/YesNoQuestion.kt) skips typing on binary questions (English, Hinglish & live calls) |
+| ![Vakyam 2.0 Type + Hinglish LLM](docs/assets/screenshots/v2/type-hinglish-v2.png) | ![Vakyam 2.0 Finish & SOS overlay](docs/assets/screenshots/v2/finish-sos-v2.png) |
+| **5. Ambiguous Keyboard + Offline LLM** — `terrace` + `"aapko kaha jana hai"` → *"Mujhe terrace par jana hai."* | **6. Finish & Eye-Triggered SOS** — Speak offline in-room (`Speak`), return (`Back`), or place urgent `SOS` call |
+| ![Vakyam 2.0 Bolna 2-way live call](docs/assets/screenshots/v2/live-call-v2.png) | ![Vakyam 2.0 Home ETA banner after call](docs/assets/screenshots/v2/home-eta-v2.png) |
+| **7. Bolna 2-Way Live Call** — [`CallScreen`](app/src/main/java/com/demo/opencv/calls/CallScreen.kt) & [`CaptionController`](app/src/main/java/com/demo/opencv/calls/CaptionController.kt) relay real-time Hindi/English turns | **8. Post-Call ETA Banner** — `report_eta_to_vakyam` pins caregiver ETA (*"Aap 5 minute mein aa rahe hain."*) onto Home |
+
+![Vakyam 2.0 dark-room ring light in action](docs/assets/screenshots/v2/ring-light-darkroom-v2.png)
+*9. Dark-Room Ring Light (`LowLightPolicy`, `<3 lux`) — lights the patient's face evenly in a pitch-dark room while subtracting its own lux contribution.*
+
+### Additional core screens (`v1.0` iQOO 13 `adb` captures)
+
+| | |
+|---|---|
+| ![Blink-only QWERTY Spell screen](docs/assets/screenshots/spell.png) | ![Sensor Health & telemetry panel](docs/assets/screenshots/sensor-health.png) |
+| **Spell (Blink-Only QWERTY)** — Row-then-key scanning ([`ScanningEngine`](app/src/main/java/com/demo/opencv/features/blinkkeyboard/ScanningEngine.kt), 350–1200 ms deliberate blink) | **Sensor Health** — Live thermal tier, battery °C, lux, CCT warm tint, and blink-rate simulation controls |
+
+---
+
+## End-to-end conversation & call flow
 
 ```mermaid
 flowchart LR
-    A["Caregiver asks<br/>'aapko khane me kya chahiye?'"] --> B["Mic → speech-to-text<br/>(system or Whisper)"]
-    B --> C{"Yes/no<br/>question?"}
-    C -- yes --> D["YES / NO screen<br/>look left or right"]
-    C -- no --> E["Type: pick letter groups<br/>one gesture per letter"]
-    E --> F["Pick the word<br/>'roti', 'dal'"]
-    F --> G["Gemma expands<br/>keywords + context"]
-    G --> H["Finish → Speak"]
-    D --> I["Phone speaks"]
+    A["Caregiver speaks or calls<br/>aapko khane me kya chahiye"] --> B["Audio input<br/>Whisper STT or Bolna Live Relay"]
+    B --> C{"Binary yes or no<br/>question?"}
+    C -- "yes" --> D["YES or NO overlay<br/>look left or right"]
+    C -- "no" --> E["Talk keyboard<br/>4 letter groups, 1 gesture per letter"]
+    E --> F["Pick keywords<br/>e.g. roti, dal"]
+    F --> G["Sentence builder<br/>Gemma 4 E2B or deterministic fallback"]
+    G --> H["Finish screen<br/>Speak, SOS, or Call"]
+    D --> I["In-room Android TTS<br/>or Bolna 2-way PSTN call"]
     H --> I
-    I --> J["Sentence and words<br/>learned for next time"]
-    style G fill:#34463F,stroke:#F4F1E8,color:#F4F1E8
-    style I fill:#34463F,stroke:#F4F1E8,color:#F4F1E8
+    I --> J["PersonalLexicon + ETA banner<br/>learned for next time"]
+    style G fill:#1e3a8a,stroke:#ffffff,color:#ffffff
+    style I fill:#1e3a8a,stroke:#ffffff,color:#ffffff
 ```
-
-1. The caregiver presses record and asks a question; the transcript appears as `Heard: …`.
-2. The patient types `roti` and `dal`, a handful of gestures each.
-3. Gemma returns *"Mujhe roti aur dal khani hai."* - Hinglish, because the keywords were.
-4. The patient looks up (**Finish**), then left (**Speak**). The Hindi voice says it.
-5. Both words and the whole sentence go into the personal lexicon and are offered first
-   next time, in every input mode.
 
 ---
 
 ## System architecture
 
-Model-View-Presenter. The camera analyzer, the sensor controller and the LLM each run off
-the main thread and meet in the presenter.
+Model-View-Presenter across four asynchronous layers: CameraX frame analysis, SensorHealthController, on-device Edge AI (`GemmaManager` + `OfflineSpeechRecognizer`), and remote telephony (`BolnaManager` + `BolnaLiveBridge` + `PatientCalls`).
 
 ```mermaid
 flowchart TB
-    subgraph VIEW["View - MainActivity + fragments"]
-        CAM["CameraX front camera<br/>YUV → RGB Mat"]
-        UI["Type · Quick chat · Calibrate<br/>Data · Settings"]
-        OVR["YES/NO overlay · ring light<br/>warm tint · status chips"]
+    subgraph VIEW["View Layer - MainActivity and Fragments"]
+        CAM["CameraX Front Camera<br/>YUV to RGB Mat"]
+        UI["Home 3-Way Hub · Quick Chat<br/>Talk · Spell · Calibrate · Data · Settings"]
+        CALLUI["CallScreen · CaptionController<br/>YesNoOverlay · RestOverlay · RingLight"]
     end
 
-    subgraph PRES["Presenter"]
-        P["Presenter<br/>routes gestures to the active mode"]
+    subgraph PRES["Presenter Layer"]
+        P["Presenter<br/>routes gaze and blink events"]
     end
 
-    subgraph VISION["vision/ - gaze classification"]
-        MODEL["Model"]
-        FACE["ML Kit face + eye contours"]
-        EYE["EyeDetection<br/>template match + iris"]
-        STAB["IMU stabilizers · 1€ filter"]
-        DWELL["GazeDwellSelector"]
+    subgraph VISION["vision/ - Gaze and Motion Pipeline"]
+        MODEL["Model + GoogleFaceDetector<br/>ML Kit 16-pt eye contours"]
+        EYE["EyeDetection<br/>zero-mean MSE + 1 Euro filter"]
+        STAB["MotionSensorStabilizer<br/>IMU jerk guard + DwellSelector"]
     end
 
-    subgraph TEXT["textEntry/ - language"]
-        TEM["TextEntryManager"]
-        BLUR["BlurryInput<br/>dictionaries + bigrams"]
-        LEX["PersonalLexicon"]
-        HING["HinglishDetector"]
+    subgraph TEXT["textEntry/ - Language and Context"]
+        TEM["TextEntryManager + BlurryInput<br/>English and Hinglish lexicons"]
+        HING["HinglishDetector + PersonalLexicon"]
     end
 
-    subgraph AI["AI/ + other/ - on-device models"]
-        GEMMA["GemmaManager<br/>LiteRT-LM, GPU → CPU"]
-        ASR["OfflineSpeechRecognizer<br/>Whisper via sherpa-onnx"]
-        TTS["AudioManager<br/>Android TextToSpeech"]
+    subgraph AI["AI/ + calls/ - Edge AI and Telephony"]
+        GEMMA["GemmaManager + Whisper<br/>LiteRT-LM and sherpa-onnx"]
+        BOLNA["BolnaManager + PatientCalls<br/>Outbound, Inbound, SOS transfer"]
+        BRIDGE["BolnaLiveBridge<br/>live turn and ETA sync"]
+        RELAY["tools/bolna_live_relay.py<br/>Cloud Run or ADB Tunnel"]
     end
 
-    subgraph SENS["sensors/"]
-        SHC["SensorHealthController"]
-        GOV["FrameRateGovernor"]
+    subgraph SENS["sensors/ + rest/"]
+        SHC["SensorHealthController<br/>FrameRateGovernor and RestController"]
     end
 
-    CAM --> GOV --> P
-    P --> MODEL --> FACE --> EYE --> STAB --> DWELL --> P
-    P --> TEM --> BLUR
-    TEM --> LEX
-    TEM --> HING
-    TEM -- "keywords + context" --> GEMMA
-    GEMMA -- "LocalBroadcast SP-…" --> TEM
-    ASR -- "context" --> TEM
-    TEM --> TTS
-    P --> UI
-    SHC --> GOV
-    SHC -- "performance tier" --> GEMMA
-    SHC --> OVR
+    CAM --> SHC --> P
+    P --> MODEL --> EYE --> STAB --> P
+    P --> TEM --> HING
+    TEM --> GEMMA
+    GEMMA --> TEM
+    TEM --> UI
+    P --> BOLNA --> CALLUI
+    BOLNA <--> BRIDGE <--> RELAY
+    SHC --> GEMMA
+    SHC --> CALLUI
 ```
-
-**Modules.**
-
-- **`vision/`** - everything between a camera frame and a deliberate selection.
-- **`textEntry/`** - keyboards, dictionaries, Hinglish detection, quick chat.
-- **`AI/`** - [`GemmaManager`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt), the only
-  class that talks to the LLM. `GeminiManager` is a thin adapter kept from the cloud version
-  so callers did not have to change.
-- **`sensors/`** - pure policy classes (inputs → decision, injected clock) wrapped by Android
-  monitors and wired together in [`SensorHealthController`](app/src/main/java/com/demo/opencv/sensors/SensorHealthController.kt).
-- **`features/blinkkeyboard/`**, **`yesno/`**, **`metrics/`**, **`personal/`** - self-contained
-  features, each with its own tests.
 
 ---
 
 ## Repository structure
 
-```
-Vakyam/
-├── app/                              # Android application (applicationId com.vakyam.app)
-│   ├── build.gradle                  #   minSdk 26 · targetSdk 34 · Java/Kotlin 17
-│   ├── libs/                         #   vendored sherpa-onnx AAR (offline speech-to-text)
+```text
+vakyam_bolna.ai/
+├── app/                                      # Android application (applicationId: com.vakyam.bolna, v2.0)
+│   ├── build.gradle                          #   minSdk 26 · targetSdk 34 · Java 17 + Kotlin 2.4
+│   ├── libs/                                 #   vendored sherpa-onnx AAR (offline Whisper STT)
 │   └── src/
 │       ├── main/
-│       │   ├── assets/               # EnglishWords · EnglishBigrams · HinglishWords · HinglishBigrams
+│       │   ├── assets/                       # EnglishWords (5,009) · HinglishWords (1,068) · Bigrams
 │       │   ├── java/com/demo/opencv/
-│       │   │   ├── MainActivity.java         # View: CameraX analyzer, tabs, overlays
-│       │   │   ├── Presenter.java            # routes gestures to the active mode
-│       │   │   ├── UserDataManager.java      # Application: settings + calibration templates
-│       │   │   ├── AI/                       # GemmaManager (LiteRT-LM) · GeminiManager (adapter)
-│       │   │   ├── vision/                   # Model · EyeDetection · GoogleFaceDetector
-│       │   │   │                             #   GazeDwellSelector · BallisticGestureDetector
-│       │   │   │                             #   NormalizedIrisEstimator · OneEuroFilter
-│       │   │   │                             #   MotionSensorStabilizer · PhoneMotionTracker
-│       │   │   │                             #   CalibrationStabilityGate · CalibrationTemplateCheck
-│       │   │   ├── textEntry/                # TextEntryManager · BlurryInput · KeyboardManager
-│       │   │   │                             #   QuickChatManager · HinglishDetector · HinglishLexicon
-│       │   │   ├── features/blinkkeyboard/   # ScanningEngine · BlinkDetector · EyeClosureEstimator
-│       │   │   ├── yesno/                    # YesNoQuestion · YesNoController · YesNoOverlay
-│       │   │   ├── sensors/                  # thermal · battery · CCT · low light · blink rate
-│       │   │   ├── metrics/                  # TypingTest · TypingTrial · TrialReport
-│       │   │   ├── personal/                 # PersonalLexicon · PrefsLexiconStore
-│       │   │   ├── other/                    # AudioManager (TTS) · OfflineSpeechRecognizer
-│       │   │   └── fragments/                # one fragment per screen
-│       │   ├── res/                          # layouts, gaze icons, values + values-hi
-│       │   └── ic_launcher-playstore.png     # the app logo
-│       ├── test/                             # JVM unit tests (no device needed)
-│       └── androidTest/                      # on-device Gemma inference test
-├── opencv/                           # vendored OpenCV Android SDK 4.7.0
-├── docs/
-│   ├── user-manual.pdf
-│   ├── sensors/                      # design notes for each sensor safeguard
-│   └── assets/screenshots/           # README screenshots, captured from the device
-├── tools/telemetry/                  # ADB scripts for reading device sensors
-└── Models/                           # local staging for on-device models (git-ignored)
+│       │   │   ├── MainActivity.java                 # View: CameraX analyzer, tabs, overlays
+│       │   │   ├── Presenter.java                    # MVP gesture router
+│       │   │   ├── UserDataManager.java              # Settings, calibration templates & Bolna config
+│       │   │   ├── VakyamStartupSplashView.java      # 4-Act procedural startup lockup animation
+│       │   │   ├── VakyamLogoLockupDrawable.java     # Vector brand lockup on Home
+│       │   │   ├── AI/                               # GemmaManager · BolnaManager · BolnaLiveBridge
+│       │   │   │                                     #   BolnaCatalog · BolnaPayloads · BolnaExecution
+│       │   │   │                                     #   BolnaTransport · BolnaJson · FacialTone
+│       │   │   │                                     #   SosRequester · HelpStatus · GeminiManager
+│       │   │   ├── calls/                            # PatientCalls · CallScreen · CaptionController · DistressPhrases
+│       │   │   ├── vision/                           # Model · EyeDetection · GoogleFaceDetector
+│       │   │   │                                     #   GazeDwellSelector · BallisticGestureDetector
+│       │   │   │                                     #   NormalizedIrisEstimator · OneEuroFilter
+│       │   │   │                                     #   MotionSensorStabilizer · PhoneMotionTracker
+│       │   │   │                                     #   CalibrationStabilityGate · CalibrationTemplateCheck
+│       │   │   ├── textEntry/                        # TextEntryManager · BlurryInput · KeyboardManager
+│       │   │   │                                     #   QuickChatManager · HinglishDetector · HinglishLexicon
+│       │   │   ├── features/blinkkeyboard/           # ScanningEngine · BlinkDetector · EyeClosureEstimator
+│       │   │   ├── yesno/                            # YesNoQuestion · YesNoController · YesNoOverlay
+│       │   │   ├── rest/                             # RestController · RestOverlay
+│       │   │   ├── sensors/                          # SensorHealthController · ThermalPolicy · LowLightPolicy
+│       │   │   │                                     #   BatteryThermalMonitor · WarmTintPolicy · BlinkRateMonitor
+│       │   │   ├── metrics/                          # TypingTest · TypingTrial · TrialReport (CSV export)
+│       │   │   ├── personal/                         # PersonalLexicon · PrefsLexiconStore
+│       │   │   ├── other/                            # AudioManager (TTS) · OfflineSpeechRecognizer
+│       │   │   └── fragments/                        # home_page_display · text_mode_display · quick_chat_display ...
+│       │   └── res/                                  # layouts, values + values-hi, brand drawables
+│       ├── test/                                     # 46 JVM unit test files (404/404 passing)
+│       └── androidTest/                              # On-device Gemma inference test
+├── opencv/                                   # Vendored OpenCV Android SDK 4.7.0
+├── tools/
+│   ├── bolna_live_relay.py                   # Zero-dependency live-call HTTP relay (echo filter + yes/no turn sync)
+│   └── telemetry/                            # ADB sensor telemetry & stress scripts
+├── Dockerfile                                # Cloud Run container for tools/bolna_live_relay.py
+├── final_logo/                               # Official Vakyam brand lockups & vector assets
+└── docs/
+    ├── architecture/telephony.md             # 2-way telephony & SOS architecture plan
+    ├── sensors/                              # Design docs for thermal, battery & CCT safeguards
+    └── assets/
+        ├── events/                           # Award & Noble ICU validation photographs
+        └── screenshots/                      # Vakyam 2.0 (v2/) & Vakyam 1.0 iQOO 13 captures
 ```
 
 ---
 
 ## The gaze pipeline
 
-One camera frame, start to finish
-([`Model.classifyGaze`](app/src/main/java/com/demo/opencv/vision/Model.java)):
+One camera frame, start to finish ([`Model.classifyGaze`](app/src/main/java/com/demo/opencv/vision/Model.java)):
 
 ```mermaid
 flowchart LR
-    subgraph S1["1 · Find the eyes"]
-        FR["RGB frame"] --> ROT["try rotations<br/>0 / 90 / 270 / 180"]
-        ROT --> MLK["ML Kit face<br/>+ eye contours"]
-        MLK --> CROP["grayscale<br/>eye crops"]
+    subgraph S1["1. Locate Eyes"]
+        FR["RGB Frame"] --> ROT["Rotate 0, 90, 270, 180"]
+        ROT --> MLK["ML Kit Face + Contours"]
+        MLK --> CROP["Grayscale Eye Crops"]
     end
-    subgraph S2["2 · Classify"]
-        TM["template match<br/>6 calibrated looks"]
-        CL["both eyes closed?<br/>open prob ≤ 0.15"]
-        ARB["two-eye arbitration"]
+    subgraph S2["2. Classify Gaze"]
+        TM["Zero-Mean MSE Match<br/>6 calibrated templates"]
+        CL["Eyes Closed Check<br/>open prob at most 0.15"]
+        ARB["Two-Eye Arbitration"]
         TM --> ARB
         CL --> ARB
     end
-    subgraph S3["3 · Reject motion"]
-        JERK{"IMU jerk /<br/>phone shake?"}
+    subgraph S3["3. Reject Motion"]
+        JERK{"IMU Jerk Over<br/>35.0 m/s3?"}
     end
-    subgraph S4["4 · Decide"]
-        DW["dwell selector<br/>300 ms · 450 ms closed"]
+    subgraph S4["4. Dwell Gate"]
+        DW["Dwell Selector<br/>300 ms gaze, 450 ms closed"]
     end
     CROP --> TM
     MLK --> CL
     ARB --> JERK
-    JERK -- steady --> DW
-    JERK -- shaking --> X["hold cancelled,<br/>typing state kept"]
-    DW --> OUT["one selection<br/>→ Presenter"]
-    style JERK fill:#34463F,stroke:#F4F1E8,color:#F4F1E8
-    style OUT fill:#34463F,stroke:#F4F1E8,color:#F4F1E8
+    JERK -- "steady" --> DW
+    JERK -- "shaking" --> X["Hold cancelled<br/>typing state preserved"]
+    DW --> OUT["Confirmed Selection<br/>to Presenter"]
+    style JERK fill:#1e3a8a,stroke:#ffffff,color:#ffffff
+    style OUT fill:#1e3a8a,stroke:#ffffff,color:#ffffff
 ```
 
-Before calibration, a second path keeps the app usable: the iris centre is located in the eye
-crop, converted to scale-invariant ratios, smoothed by a 1€ filter, and fed to a saccade
-detector that recognises left, right and up flicks. Once the six templates exist, they take
-over - a flick can only say left/right/up and would otherwise swallow the upper corners.
+Before calibration, [`NormalizedIrisEstimator`](app/src/main/java/com/demo/opencv/vision/NormalizedIrisEstimator.kt), [`OneEuroFilter`](app/src/main/java/com/demo/opencv/vision/OneEuroFilter.kt), and [`BallisticGestureDetector`](app/src/main/java/com/demo/opencv/vision/BallisticGestureDetector.kt) keep navigation usable via left/right/up saccades.
 
 ---
 
 ## Algorithms
 
 ### Template matching on mean-removed eye crops
-
-[`EyeDetection`](app/src/main/java/com/demo/opencv/vision/EyeDetection.java) compares each
-eye crop against that eye's six calibration templates with mean squared error **after
-subtracting each image's mean brightness**, so exposure drift and screen glow after
-calibration do not shift the result. A match must be under the user's sensitivity setting
-*and* clearly better than the runner-up (best ≤ 0.9 × second-best), otherwise the frame is
-unreadable rather than wrong.
-
-When the two eyes disagree, `Model.analyzeGazeOutput` trusts the eye on the side being looked
-toward, and otherwise picks the template with the lowest summed error across both eyes.
+[`EyeDetection`](app/src/main/java/com/demo/opencv/vision/EyeDetection.java) compares each eye crop against that eye's six calibration templates using Mean Squared Error **after subtracting each image's mean brightness**, eliminating exposure drift and screen-glow bias. A match must stay below the sensitivity threshold *and* beat the runner-up (`best ≤ 0.9 × second-best`).
 
 ### Time-based dwell selection
+[`GazeDwellSelector`](app/src/main/java/com/demo/opencv/vision/GazeDwellSelector.kt) runs on elapsed wall-clock time (`300 ms` + `≥ 3` frames for directional gaze; `450 ms` for intentional eye closure so `100–400 ms` natural blinks are ignored), because thermal throttling shifts camera rate between `10` and `30 fps`.
 
-[`GazeDwellSelector`](app/src/main/java/com/demo/opencv/vision/GazeDwellSelector.kt) turns
-per-frame classifications into deliberate input.
+### IMU shock & tremor protection
+[`MotionSensorStabilizer`](app/src/main/java/com/demo/opencv/vision/MotionSensorStabilizer.kt) computes linear-acceleration jerk (`J(t) = ||da/dt||`, default `jerkThreshold = 35.0f` m/s³, `suppressionDurationMs = 300L` ms) to pause gaze selection during wheelchair curb bumps without clearing typed words, while [`PhoneMotionTracker`](app/src/main/java/com/demo/opencv/vision/PhoneMotionTracker.kt) separates real shakes (`> 1.2 rad/s`) from mild hand tremor (`< 0.3 rad/s`).
 
-```
-hold(direction) ≥ 300 ms  and ≥ 3 frames      → select
-hold(closed)    ≥ 450 ms                      → select   (natural blinks last 100-400 ms)
-one contradicting frame                       → tolerated
-two in a row, or > 1 in 5                     → hold restarts
-after a selection                             → 300 ms lockout, then must look away to re-arm
-```
-
-It is **time based, not frame based**, because the camera runs anywhere from 10 to 30 fps
-depending on the thermal tier and the light; a fixed frame count would mean a different hold
-time on every phone.
-
-### Motion circuit breaker
-
-When a wheelchair hits a kerb, the head and the phone both jolt and the vestibulo-ocular
-reflex moves the eyes involuntarily.
-[`MotionSensorStabilizer`](app/src/main/java/com/demo/opencv/vision/MotionSensorStabilizer.kt)
-computes jerk from the accelerometer, `J(t) = ‖da/dt‖`, and on a spike opens a 300 ms
-motion-hold window in which no gesture is evaluated. Typing state is kept, never reset.
-[`PhoneMotionTracker`](app/src/main/java/com/demo/opencv/vision/PhoneMotionTracker.kt)
-separately integrates the gyroscope to tell a real shake (> 1.2 rad/s) from ordinary hand
-tremor (< 0.3 rad/s).
-
-### Scale-invariant iris ratios and the 1€ filter
-
-[`NormalizedIrisEstimator`](app/src/main/java/com/demo/opencv/vision/NormalizedIrisEstimator.kt)
-expresses the iris centre relative to the eye's own landmarks:
-
-```
-horizontalRatio = proj(iris − innerCanthus, corner baseline) / baseline length     # ~0.5 centred
-verticalRatio   = proj(iris − upperLid,     eyelid aperture) / aperture height
-```
-
-Moving the phone from 30 cm to 50 cm scales the landmarks and the iris displacement by the
-same factor, so the ratios do not change. They are smoothed with a
-[1€ filter](app/src/main/java/com/demo/opencv/vision/OneEuroFilter.kt) (Casiez et al.): low
-cutoff while fixating to remove vibration, cutoff rising with speed so a saccade is not lagged.
-
-### Ballistic saccade detection
-
-[`BallisticGestureDetector`](app/src/main/java/com/demo/opencv/vision/BallisticGestureDetector.kt)
-fires on a flick only when the ratio exceeds **both** a velocity threshold (1.8 normalised
-units/s) and a displacement threshold (0.18 from centre). Road vibration is oscillatory and
-low-amplitude and never satisfies both; a 400 ms lockout prevents double firing.
-
-### Four-group ambiguous keyboard
-
-```
-group 0 = a-f     group 1 = g-m     group 2 = n-t     group 3 = u-z
-
-"water" → w a t e r → 3 0 2 0 2          # five gestures, not five letter searches
-```
-
-[`BlurryInput`](app/src/main/java/com/demo/opencv/textEntry/BlurryInput.java) precomputes the
-group code of every dictionary word and returns the words whose code starts with what has
-been typed, three per page. Ranking puts words the patient usually says after the previous
-word first, then bigram followers of that word, then the patient's other learned words, then
-words drawn from the caregiver's question, and finally the frequency-ordered English
-(5,000 words) and Hinglish (~1,000 words) lists, ordered by which language is being typed.
-
-### Typing-speed test
-
-[`metrics/`](app/src/main/java/com/demo/opencv/metrics) implements the standard text-entry
-measures so results can be compared with published AAC numbers: words per minute at five
-characters per word, error rate as minimum string distance over the longer string, and
-selections per character. The clock starts at the first eye selection and stops when the
-sentence is spoken. Each result is stored with the input mode (`gaze-letter`,
-`gaze-ambiguous`, `gaze-llm`, `blink`) and the sensor conditions at the time, and the log can
-be shared as CSV from the Data screen.
+### Four-group ambiguous keyboard & typing metrics
+[`BlurryInput`](app/src/main/java/com/demo/opencv/textEntry/BlurryInput.java) assigns letters to 4 groups (`a-f`, `g-m`, `n-t`, `u-z` — `1 gesture per letter`) and ranks matches across `5,009` English words, `1,068` Hinglish words, bigrams, [`PersonalLexicon`](app/src/main/java/com/demo/opencv/personal/PersonalLexicon.kt), and caregiver speech context. [`metrics/`](app/src/main/java/com/demo/opencv/metrics) exports WPM, minimum-string-distance error rate, and selections per character (SPC) as CSV.
 
 ---
 
 ## On-device sentence generation
 
-[`GemmaManager`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt) runs **Gemma 4 E2B**
-through **Google LiteRT-LM**. No API key, no network.
+[`GemmaManager`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt) supports **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, ~2.6 GB) via **Google LiteRT-LM** (`GPU → CPU` with a real probe inference) alongside a zero-overhead deterministic fallback:
 
-```
-system    : role + "expand keywords into ONE natural first-person sentence"
-few-shot  : 5 keyword → sentence pairs per language
-user turn : "Keywords: {keywords}. Context: {what the caregiver said}"
-sampler   : topK 20 · topP 0.9 · temperature 0.3
-budget    : 64 output tokens (20 when the phone is warm) · 1024 context · 25 s timeout
-```
-
-- **Backend selection.** GPU is tried first, then CPU. Each backend must complete a real test
-  inference before it is accepted, because a GPU delegate can initialise and still fail at
-  run time.
-- **Guard rails.** The reply is discarded and replaced when it is blank, when it contains
-  Devanagari (the screen and keyboard are Roman-only), or when it is a single word or just
-  repeats the keywords.
-- **Deterministic fallback.** `fallbackSentence()` covers the common needs in both languages
-  (`water` → *"I would like some water, please."*, `paani` → *"Mujhe paani chahiye."*) and
-  wraps anything else in a polite request. It is also what the app uses when the model file
-  is missing or the phone is in the `POWER_SAVER` thermal tier.
-- **Result delivery.** Sentences come back over `LocalBroadcastManager` tagged `SP-`, so the
-  keyboard never blocks on the model.
+- **Two-tier hardware design:** Budget `4 GB` smartphones (`₹7,000–₹10,000`) run the `<250 MB` Tier A core with deterministic `fallbackSentence()` (`water` → *"I would like some water, please."*, `paani` → *"Mujhe paani chahiye."*), while `8 GB+` devices run on-device **Gemma 4 E2B** sentence expansion (`1.36 s` logged CPU latency in testing).
+- **Testing flag transparency:** [`GemmaManager.kt`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt#L514) ships with `LOCAL_LLM_ENABLED = false` by default during cooler/lightweight phone testing; flip it to `true` after pushing `gemma-4-E2B-it.litertlm` to benchmark full on-device 2B inference.
+- **Guard rails:** Output is checked against blank strings, Devanagari leakage, bare keyword echoes, and `POWER_SAVER` thermal deferral.
 
 ---
 
 ## English and Hinglish
 
-Many Indian families speak Hindi but type it in English letters. Vakyam treats that as a
-first-class language rather than a spelling mistake.
-
-- **One keyboard for both.** Hinglish uses the same four letter groups;
-  [`HinglishLexicon`](app/src/main/java/com/demo/opencv/textEntry/HinglishLexicon.kt) stores one
-  canonical spelling per word plus the variants people actually type (`nahi` ← `nahin`, `nhi`,
-  `nai`).
-- **Detected per utterance.** With Language = English,
-  [`HinglishDetector`](app/src/main/java/com/demo/opencv/textEntry/HinglishDetector.kt) decides
-  from the chosen keywords: any Hinglish-only word wins (code-mixing counts as Hinglish), then
-  any English-only word, then the caregiver's context, then the previous utterance.
-- **That one decision drives three things:** the order of word predictions, which prompt and
-  examples Gemma gets, and which voice speaks (Hindi voice for Hinglish, Indian-English or US
-  voice otherwise).
-- **The caregiver can ask in either.** Both prompts tell the model to read the context by
-  meaning - *"dard kahan ho raha hai"* means *"where does it hurt"*.
+- **One Roman keyboard:** [`HinglishLexicon`](app/src/main/java/com/demo/opencv/textEntry/HinglishLexicon.kt) maps canonical Hinglish words and common spelling variants (`nahi` ← `nahin`, `nhi`, `nai`).
+- **Automatic per-utterance detection:** [`HinglishDetector`](app/src/main/java/com/demo/opencv/textEntry/HinglishDetector.kt) classifies each phrase from Hinglish-only words, code-mixing, caregiver context, and prior turns — steering prediction ranking, Gemma examples, and Indian-English vs. Hindi TTS voice selection.
 
 ---
 
 ## Sensor safeguards
 
-For someone typing with their eyes 8-14 hours a day, the phone is their only voice. Each
-sensor has one job: keep that channel working, or tell the caregiver what is wrong. Full
-design notes are in [`docs/sensors/`](docs/architecture/sensors.md).
+Full design notes live in [`docs/sensors/`](docs/architecture/sensors.md).
 
-| Safeguard | Reads | Does |
+| Safeguard | Reads | Action | Source |
+|---|---|---|---|
+| **Thermal governor** | `PowerManager` thermal status & headroom | `FULL` 30 fps → `BALANCED` 24 fps → `POWER_SAVER` 20 fps; defers LLM when hot | [`ThermalPolicy.kt`](app/src/main/java/com/demo/opencv/sensors/ThermalPolicy.kt) |
+| **Charging-heat alarm** | Battery thermistor | Warm alert at `42 °C`; alarm-stream chime + spoken unplug prompt at `45 °C` while charging | [`BatteryHeatGuard.kt`](app/src/main/java/com/demo/opencv/sensors/BatteryHeatGuard.kt) |
+| **Low-light ring light** | Front lux sensor | Draws bright edge ring below `3 lux` (`3 s` hold); subtracts own ring lux so it never self-cancels | [`LowLightPolicy.kt`](app/src/main/java/com/demo/opencv/sensors/LowLightPolicy.kt) |
+| **Warm ambient tint** | CCT sensor | Smooth mired-space amber overlay up to `14%` alpha toward `2700 K` | [`WarmTintPolicy.kt`](app/src/main/java/com/demo/opencv/sensors/WarmTintPolicy.kt) |
+| **Sleep / rest & blink** | Eye-open & blink rate | Dim rest overlay (`RestController`) after 1 min closed/absent; *"Rest your eyes"* under `6 blinks/min` | [`RestController.kt`](app/src/main/java/com/demo/opencv/rest/RestController.kt) |
+
+---
+
+## Building with Bolna
+
+In-room speech stays completely offline. When a caregiver is out of earshot, Vakyam uses [Bolna v2](https://www.bolna.ai/) + **Sarvam AI** (`saaras:v4` STT + `bulbul:v3` TTS) for live two-way PSTN calling ([`docs/architecture/telephony.md`](docs/architecture/telephony.md)):
+
+| Capability | How it works | Implementation |
 |---|---|---|
-| **Thermal tiers** | `PowerManager` thermal status + headroom, battery °C | `FULL` 30 fps → `BALANCED` 24 fps → `POWER_SAVER` 20 fps; face detection on a crop around the last face; shorter LLM output, then LLM deferred to the fallback |
-| **Charging heat** | battery thermistor | warm at 42 °C and hot at 45 °C while plugged in: banner, alarm-stream chime that plays through silent mode, spoken *"Caregiver, the phone is overheating. Please unplug the charger."* |
-| **Low light** | front lux sensor | below 10 lux a soft white ring is drawn round the screen edge to light the face; the policy subtracts the ring's own light so it cannot switch itself off |
-| **Warm tint** | colour-temperature (CCT) sensor | amber overlay up to 14 % alpha as room light warms toward 2700 K, interpolated in mired space |
-| **Eye rest** | blink rate from the camera | under 6 blinks/min for a full minute → "Rest your eyes"; closing the eyes for 2 s clears it; at most one reminder per 10 minutes |
+| **Phone calls by eye** | Home **Call** / Finish **Call** (`POST /v2/call`), polled every `2 s` (`Queued → Ringing → On call → Done`) | [`BolnaManager.kt`](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [`PatientCalls.kt`](app/src/main/java/com/demo/opencv/calls/PatientCalls.kt) |
+| **Live-call relay & captions** | `tools/bolna_live_relay.py` (Deployable via `Dockerfile` to Cloud Run or `adb reverse` + tunnel) bridges `send_context_to_vakyam` & `wait_for_vakyam_reply`, filtering Bolna echo/fillers and rendering large gaze-paced captions | [`tools/bolna_live_relay.py`](tools/bolna_live_relay.py), [`BolnaLiveBridge.kt`](app/src/main/java/com/demo/opencv/AI/BolnaLiveBridge.kt), [`CaptionController.kt`](app/src/main/java/com/demo/opencv/calls/CaptionController.kt) |
+| **Dynamic Yes/No & Talk switching** | Mid-call caregiver questions automatically open **YES / NO** (`yes_no`) or **Talk** (`open`) and speak the patient's reply back on the live PSTN call | [`PatientCalls.kt`](app/src/main/java/com/demo/opencv/calls/PatientCalls.kt), [`YesNoController.kt`](app/src/main/java/com/demo/opencv/yesno/YesNoController.kt) |
+| **Inbound Envoy & ETA** | Polls inbound agent executions (`15 s`) behind CG-NAT; `report_eta_to_vakyam` pins arrival ETA onto Home | [`BolnaManager.kt`](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [`HelpStatus.kt`](app/src/main/java/com/demo/opencv/AI/HelpStatus.kt) |
+| **SOS & human handoff** | Urgent distress phrases / Finish `SOS` trigger `transfer_call` to the emergency contact + optional alert webhook | [`SosRequester.kt`](app/src/main/java/com/demo/opencv/AI/SosRequester.kt), [`DistressPhrases.kt`](app/src/main/java/com/demo/opencv/calls/DistressPhrases.kt) |
+| **11 Indian languages & 16 voices** | Hindi/Hinglish, English (India), Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia across 16 `bulbul:v3` voices (plus facial mood tone via ML Kit) | [`BolnaCatalog.kt`](app/src/main/java/com/demo/opencv/AI/BolnaCatalog.kt), [`FacialTone.kt`](app/src/main/java/com/demo/opencv/AI/FacialTone.kt) |
 
-Escalation is immediate; recovery is one tier at a time after a 20 s hold, so the app does
-not flap between tiers
-([`ThermalPolicy`](app/src/main/java/com/demo/opencv/sensors/ThermalPolicy.kt)). The frame
-governor never drops below 10 fps because the saccade detector resets on gaps over 200 ms.
+### Setup (Bolna Live Relay & Demo Mode)
+
+```bash
+# Option A: Run local relay + USB phone bridge
+python tools/bolna_live_relay.py --port 8765 --hold-seconds 9.0
+adb reverse tcp:8765 tcp:8765
+cloudflared tunnel --url http://localhost:8765
+
+# Option B: Deploy zero-dependency relay to Google Cloud Run
+docker build -t vakyam-bolna-relay .
+```
+
+1. Add `BOLNA_API_KEY` (and optional `BOLNA_LIVE_BRIDGE_URL`) in `local.properties` or `.env` (both gitignored) or paste in **Settings → Phone calls by eye**.
+2. Tap **Provision / update agents** to create Outbound & Inbound Envoy agents from code, or toggle **Demo simulation** for offline scripted walkthroughs.
 
 ---
 
 ## Visual gallery
 
+All ten iQOO 13 `adb` reference captures (`v1.0`) remain available under [`docs/assets/screenshots/`](docs/assets/screenshots/) alongside Vakyam 2.0 captures in [`docs/assets/screenshots/v2/`](docs/assets/screenshots/v2/):
+
 | | |
 |---|---|
 | ![calibrate](docs/assets/screenshots/calibrate.png) | ![letters](docs/assets/screenshots/type-letters.png) |
-| **Calibrate** - six eye templates, captured hands-free | **Type, letter layer** - one gesture per letter |
+| **Calibrate (v1.0)** — six eye templates | **Type, letter layer (v1.0)** — 4 letter groups |
 | ![words](docs/assets/screenshots/type-words.png) | ![sentence](docs/assets/screenshots/type-sentence.png) |
-| **Type, word layer** - candidates for one group sequence | **Keyword + question → sentence** |
+| **Type, word layer (v1.0)** — candidates for group sequence | **Keyword + question → sentence (v1.0)** — 1.36 s CPU |
 | ![finish](docs/assets/screenshots/type-finish.png) | ![quick chat](docs/assets/screenshots/quick-chat.png) |
-| **Finish** - speak or go back | **Quick chat** - categories |
-| ![phrases](docs/assets/screenshots/quick-chat-phrases.png) | ![spell](docs/assets/screenshots/spell.png) |
-| **Quick chat** - ready-made sentences | **Spell** - blink-driven row/column scanning |
-| ![sensor health](docs/assets/screenshots/sensor-health.png) | ![ring light](docs/assets/screenshots/ring-light.png) |
-| **Sensor Health** - live readings and test buttons | **Ring light** - lights the face in a dark room |
+| **Finish (v1.0)** — speak or go back | **Quick chat (v1.0)** — categories |
 
 ---
 
@@ -576,61 +414,49 @@ governor never drops below 10 fps because the saccade detector resets on gaps ov
 
 | Layer | Technology |
 |---|---|
-| **Platform** | Android, minSdk 26, targetSdk 34 · Java 17 + Kotlin 2.4 · AGP 8.13 |
-| **Architecture** | Model-View-Presenter · Navigation component · ViewBinding · LiveData |
-| **Camera** | CameraX 1.1 (`ImageAnalysis`, front camera) |
-| **Face and eye landmarks** | Google ML Kit Face Detection 16.1.5 (contours + eye-open probability) |
-| **Image processing** | OpenCV 4.7.0 (vendored Android SDK) |
-| **LLM** | Gemma 4 E2B on LiteRT-LM 0.17.1, GPU with CPU fallback |
-| **Speech-to-text** | Android `SpeechRecognizer` online · Whisper (base, int8) via sherpa-onnx 1.13.8 offline |
-| **Text-to-speech** | Android `TextToSpeech` (US English, Indian English, Hindi voices) |
-| **Concurrency** | Kotlin coroutines 1.10.2 |
-| **Storage** | Jetpack DataStore (settings, calibration) · SharedPreferences (personal lexicon) |
-| **Charts** | MPAndroidChart 3.1.0 |
-| **Tests** | JUnit 4 on the JVM, plus one instrumented Gemma test |
+| **Platform** | Android `minSdk 26` · `targetSdk 34` (`com.vakyam.bolna` v2.0) · Java 17 + Kotlin 2.4 · AGP 8.13 |
+| **Architecture** | Model-View-Presenter · Navigation component · ViewBinding · LiveData · Coroutines `1.10.2` |
+| **Vision & Gaze** | CameraX `1.1` · Google ML Kit Face Detection `16.1.5` · OpenCV `4.7.0` (vendored) |
+| **On-Device AI** | Gemma 4 E2B on LiteRT-LM `0.17.1` (GPU → CPU) + deterministic fallback |
+| **Offline Speech** | Android `SpeechRecognizer` + Whisper (`base`, int8) via `sherpa-onnx` `1.13.8` + Android `TextToSpeech` |
+| **2-Way Telephony** | Bolna v2 REST API + Sarvam AI (`saaras:v4` STT, `bulbul:v3` TTS) + Python `bolna_live_relay.py` (`Dockerfile`) |
+| **Storage & Charts** | Jetpack DataStore · SharedPreferences · MPAndroidChart `3.1.0` |
+| **Tests** | JUnit 4 (`404` passing JVM tests across `46` files) + Android instrumentation test |
 
 ---
 
 ## Installation
 
-Prerequisites: **Android Studio** (or the Android SDK command-line tools) with **JDK 17**, and
-a phone running **Android 8.0+** with USB debugging enabled.
+Prerequisites: **Android Studio** (or Android SDK command-line tools) with **JDK 17**, and an **Android 8.0+** phone with USB debugging enabled.
 
 ```bash
-git clone https://github.com/harshadd-ops/Vakyam.git
-cd Vakyam
+git clone https://github.com/harshadd-ops/vakyam_bolna.ai.git
+cd vakyam_bolna.ai
 ```
 
-### 1. Build and install the app
-
-**Windows (PowerShell)**
+### 1. Build and install
 
 ```powershell
+# Windows (PowerShell)
 .\gradlew.bat :app:assembleDebug
 adb install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 
-**Linux / macOS**
-
 ```bash
+# Linux / macOS
 ./gradlew :app:assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-### 2. Push the Gemma model (~2.6 GB)
-
-The model is too large to bundle or commit. Put `gemma-4-E2B-it.litertlm` in `Models/` and
-push it:
+### 2. Push Gemma 4 E2B (~2.6 GB, optional for 8 GB+ devices)
 
 ```bash
-adb push Models/gemma-4-E2B-it.litertlm /sdcard/Android/data/com.vakyam.app/files/
+adb push Models/gemma-4-E2B-it.litertlm /sdcard/Android/data/com.vakyam.bolna/files/
 ```
 
-`GemmaManager` also looks in the app's private `files/` directory, `/data/local/tmp/`,
-`/sdcard/Download/` and `/sdcard/Models/`, and will pick up any `*.litertlm` file it finds
-there.
+*(Set `LOCAL_LLM_ENABLED = true` in [`GemmaManager.kt`](app/src/main/java/com/demo/opencv/AI/GemmaManager.kt#L514) when running local 2B inference.)*
 
-### 3. Push the offline speech model (~150 MB, optional)
+### 3. Push offline Whisper ASR (~150 MB, optional)
 
 ```bash
 mkdir -p Models/asr && cd Models/asr
@@ -638,161 +464,97 @@ curl -L -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sh
 tar -xjf sherpa-onnx-whisper-base.tar.bz2 --strip-components=1 --wildcards \
     '*/base-encoder.int8.onnx' '*/base-decoder.int8.onnx' '*/base-tokens.txt'
 adb push base-encoder.int8.onnx base-decoder.int8.onnx base-tokens.txt \
-    /sdcard/Android/data/com.vakyam.app/files/models/asr/
+    /sdcard/Android/data/com.vakyam.bolna/files/models/asr/
 ```
 
-`sherpa-onnx-whisper-small.tar.bz2` is a drop-in replacement with better Hindi accuracy at
-about three times the size and decode time.
-
-> **Nothing here is mandatory beyond step 1.** Without the Gemma model the app speaks
-> fallback sentences; without the Whisper model it uses the system recogniser when online.
+> Without Gemma pushed, Vakyam speaks complete sentences via `fallbackSentence()`; without Whisper pushed, it uses Android's system recogniser when online.
 
 ---
 
 ## Running
 
-| Command (from the project root) | Purpose |
+| Command | Purpose |
 |---|---|
-| `.\gradlew.bat :app:assembleDebug` | Build the debug APK → `app/build/outputs/apk/debug/` |
-| `.\gradlew.bat :app:installDebug` | Build and install on the connected device |
-| `.\gradlew.bat :app:testDebugUnitTest` | Run all JVM unit tests |
-| `.\gradlew.bat :app:testDebugUnitTest --tests "com.demo.opencv.sensors.*"` | Run one package |
-| `.\gradlew.bat :app:connectedDebugAndroidTest` | Run the on-device Gemma inference test |
-
-First run on the phone: grant camera and microphone access, open **Calibrate**, hold the
-phone so your eyes are level with the front camera, press **Start**, and follow the six
-spoken prompts. Then open **Type**.
+| `.\gradlew.bat :app:assembleDebug` | Build the debug APK (`app/build/outputs/apk/debug/`) |
+| `.\gradlew.bat :app:installDebug` | Build and install on connected phone |
+| `.\gradlew.bat :app:testDebugUnitTest` | Run all **404** JVM unit tests (`46` files) |
+| `.\gradlew.bat :app:connectedDebugAndroidTest` | Run on-device Gemma inference instrumentation test |
 
 ---
 
 ## Debug hooks
 
-Debug builds expose a few `adb` broadcasts so every path can be exercised without eyes on
-the camera.
-
 ```bash
-# Generate a sentence straight from keywords
+# Test sentence expansion
 adb shell am broadcast -a com.vakyam.debug.GEMMA --es keywords "paani, thanda" --es language Hinglish
 
-# Stand in for what the microphone heard
+# Inject caregiver question context or speak directly
 adb shell am broadcast -a com.vakyam.debug.SPEAK --es context "What would you like to eat?"
-
-# Speak a sentence and log which voice was chosen
 adb shell am broadcast -a com.vakyam.debug.SPEAK --es text "Mujhe paani chahiye"
 
-# Inject a colour temperature reading
+# Inject CCT / thermal / battery telemetry
 adb shell am broadcast -a com.vakyam.debug.SENSOR --ef cct 2700
-
-# Force a thermal status or a hot battery, then always reset
 adb shell cmd thermalservice override-status 3
 adb shell dumpsys battery set temp 460
 adb shell cmd thermalservice reset && adb shell dumpsys battery reset
 ```
 
-Useful log tags: `GemmaManager`, `GemmaTiming` (per-sentence latency), `SensorHealth`,
-`GazeCamera`, `TextGeneration`.
-
 ---
 
 ## Feature matrix
 
-| Capability | Letter-by-letter gaze | Ambiguous keyboard | **Ambiguous + LLM** | Blink keyboard |
-|---|---|---|---|---|
-| Input | 6 gaze gestures | 6 gaze gestures | 6 gaze gestures | blink only |
-| Gestures per letter | 2 | 1 | 1, and fewer words needed | scan + blink |
-| Any word, including names | yes | dictionary + learned | dictionary + learned | yes |
-| Word prediction | - | yes | yes | yes |
-| Full-sentence output | - | - | **yes** | - |
-| Uses caregiver's question | - | - | **yes** | - |
-| Hinglish | - | yes | yes | yes |
-| Learns from the patient | teaches the lexicon | yes | yes | yes |
-| Works offline | yes | yes | yes | yes |
+| Capability | Letter-by-letter gaze | Ambiguous keyboard | **Ambiguous + LLM** | Blink keyboard (`Spell`) | **Bolna 2-Way Call** |
+|---|---|---|---|---|---|
+| **Input** | 6 eye gestures | 6 eye gestures | 6 eye gestures | Blink only | Yes/No or Talk gaze |
+| **Gestures per letter** | 2 | 1 | 1 (fewer words) | Row/col scan | Real-time reply |
+| **Full-sentence expansion** | — | — | **Yes (Gemma 4 + fallback)** | — | **Yes (11 languages)** |
+| **Uses caregiver context** | — | — | **Yes** | — | **Yes (live captions)** |
+| **Works offline** | Yes | Yes | Yes | Yes | Demo mode / PSTN online |
 
 ---
 
 ## Testing
 
-Every decision that can be separated from Android is a pure class with an injected clock, so
-it can be tested on the JVM in milliseconds.
+All vision, dwell, sensor, dictionary, blink, live-bridge, and Bolna payload logic is decoupled from Android views using injected clocks and transports:
 
-- **294 unit tests in 36 files** under [`app/src/test/`](app/src/test/java/com/demo/opencv),
-  covering gaze dwell and arbitration, the calibration gate, IMU stabilisers, the 1€ filter,
-  ambiguous-keyboard matching, Hinglish detection, yes/no question detection, the blink
-  discriminator and scanner, every sensor policy, the typing metrics, and the Gemma prompt,
-  guard rails and fallback.
-- **Transit simulation.** `TransitRobustGazeIntegrationTest` and
-  `ProfessionalTransitCalibrationHarnessTest` drive the vision stack with synthetic shake
-  and vibration.
-- **On device.** `GemmaOnDeviceInferenceTest` runs real inference against the pushed model.
-
-```powershell
-.\gradlew.bat :app:testDebugUnitTest
-```
+- **404 / 404 JVM unit tests passing** in `5.226 s` across **46 test files** under [`app/src/test/`](app/src/test/java/com/demo/opencv) (`.\gradlew.bat :app:testDebugUnitTest`).
+- **Transit simulation:** `TransitRobustGazeIntegrationTest` and `ProfessionalTransitCalibrationHarnessTest` test synthetic vibration and IMU shock suppression.
+- **Bolna live relay & call flow tests:** `BolnaLiveBridgeTest`, `BolnaManagerTest`, `BolnaPayloadsTest`, `BolnaCatalogTest`, `FacialToneTest`, and `YesNoQuestionTest`.
 
 ---
 
 ## Roadmap
 
-- **More languages.** The Hinglish work is the template: a word list, bigrams, prompt
-  examples and a voice.
-- **In-app model download**, so setup does not need `adb`.
-- **Release build** with shrinking enabled and a signed APK.
-- **Published typing-speed results** from the built-in test, per input mode.
-
----
-
-## Building with Bolna
-
-A phone speaker cannot reach a caregiver in the kitchen, asleep in the next room or at work, and someone who cannot speak cannot answer a call. Vakyam adds [Bolna](https://www.bolna.ai/) as its voice beyond the room. Speaking in the room stays on the phone and offline; Bolna is used only when the user picks a call by eye, and only the chosen sentence (with a little call context) leaves the phone. Design and the decisions behind it: [docs/architecture/telephony.md](docs/architecture/telephony.md).
-
-| Promise | How it works | Code |
-| --- | --- | --- |
-| **Phone calls by eye** | Finish screen: Look **Left** speaks in the room, Look **Right** calls the caregiver (`POST /call`). The call bar follows it (Queued → Ringing → On call → Done) by polling `GET /executions/{id}`. | [BolnaManager.kt](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt), [TextEntryManager.java](app/src/main/java/com/demo/opencv/textEntry/TextEntryManager.java) |
-| **Replies appear on screen** | Post-call extractions (`/dispositions`) return the caregiver's reply, ETA and any yes/no question. The reply goes into the context box; the question opens the Yes/No screen; the answer is phoned back. | [BolnaExecution.kt](app/src/main/java/com/demo/opencv/AI/BolnaExecution.kt), [MainActivity.java](app/src/main/java/com/demo/opencv/MainActivity.java) |
-| **Inbound calls** | An Inbound Envoy agent answers the patient's Bolna number and takes the caller's message and question. The phone sits behind CG-NAT, so the app polls `GET /v2/agent/{id}/executions?call_type=inbound` while it is open. | [BolnaManager.kt](app/src/main/java/com/demo/opencv/AI/BolnaManager.kt) |
-| **Sub-300 ms turns, interruptions** | Sarvam `saaras:v4` with `endpointing: 300`, `incremental_delay: 100`, `number_of_words_for_interruption: 2`. The whole message is spoken in the first line, so the eye-typing time never turns into silence on the call. | [BolnaPayloads.kt](app/src/main/java/com/demo/opencv/AI/BolnaPayloads.kt) |
-| **SOS by eye, human handoff** | Look **Left-Up** on the Finish screen, or pick an emergency phrase in Quick chat, then confirm YES. Never triggered by closing the eyes (that is how a tired patient rests). The urgent call has `transfer_call` to the family emergency contact and an optional `custom_task` alert webhook; if the caregiver misses it, the emergency contact is dialled. | [TextEntryManager.java](app/src/main/java/com/demo/opencv/textEntry/TextEntryManager.java), [QuickChatManager.java](app/src/main/java/com/demo/opencv/textEntry/QuickChatManager.java) |
-| **Tone from the face, confirmed by the user** | ML Kit's smile score and the eyebrow-to-eye gap (against the person's own baseline) suggest Warm, Calm or Urgent. The Finish screen shows it; Look **Up** changes it. The tone shapes the agent's prompt, and Urgent switches the Sarvam voice for that call. | [FacialTone.kt](app/src/main/java/com/demo/opencv/AI/FacialTone.kt), [GoogleFaceDetector.java](app/src/main/java/com/demo/opencv/vision/GoogleFaceDetector.java) |
-| **11 Indian languages** | Settings → call language (Hindi/Hinglish, English, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Malayalam, Punjabi, Odia) and any of the 16 Sarvam `bulbul:v3` voices. The patient keeps typing in English or Hinglish; the call opens in the caregiver's language. | [BolnaCatalog.kt](app/src/main/java/com/demo/opencv/AI/BolnaCatalog.kt) |
-
-### Setting it up
-
-1. Create an API key at [platform.bolna.ai](https://platform.bolna.ai). Paste it into **Settings → Phone calls by eye**, or, for debug builds, add `bolna.apiKey=bn-…` to `local.properties` (git ignores this file, so the key is never committed).
-2. Fill in the patient's name, caregiver phone and an emergency contact, and pick the call language and voice.
-3. Tap **Provision / update agents**. This creates (or updates) the Outbound and Inbound Envoy agents and their extractions from code. Tap it again after changing language, voice or contacts.
-4. **Check connection**, then **Test call**. For calls to the patient, buy a number in the Bolna dashboard, tap **Bind incoming number**, and turn on **Watch for incoming calls**.
-5. No network at a demo? Turn on **Demo simulation**: calls are scripted, nobody is dialled, and every banner says SIMULATED.
+- **Hardware Maker-Lab Kit (`<₹800` BOM):** Universal 3D-printed bed-rail / ALIMCO wheelchair phone mount (`<₹500`) + ESP32/BLE caregiver emergency room-bell (`<₹300`).
+- **Clinical Marathi & Indic Expansion:** Marathi lexicon, bigrams, and multi-patient clinical trials across Pune neuro-rehab centers.
+- **Release & Distribution:** Signed release APK with R8 shrinking, in-app model downloader, and root open-source `LICENSE`.
 
 ---
 
 ## Documentation
 
-- User manual: [docs/user-manual.pdf](docs/user-manual.pdf)
-  ([original document](https://docs.google.com/document/d/1Fz6OAjbDfIS6dwi93-o9HvRD_0RV0ealPnbN5Y_3fEQ/edit))
-- Sensor safeguards: [docs/sensors/](docs/architecture/sensors.md)
-- Telemetry and sensor scripts: [tools/telemetry/](tools/telemetry/README.md)
+- **Bolna Integration Architecture:** [docs/architecture/telephony.md](docs/architecture/telephony.md)
+- **Sensor Safeguards:** [docs/architecture/sensors.md](docs/architecture/sensors.md)
+- **Telemetry & Relay Tools:** [tools/telemetry/README.md](tools/telemetry/README.md) · [tools/bolna_live_relay.py](tools/bolna_live_relay.py)
 
 ---
 
 ## Acknowledgements
 
-- **Google** - Gemma, LiteRT-LM and ML Kit Face Detection.
-- **OpenCV** - the Android SDK vendored under [`opencv/`](opencv).
-- **k2-fsa / sherpa-onnx** and **OpenAI Whisper** - offline speech recognition.
-- **Casiez, Roussel and Vogel** - *1€ Filter: A Simple Speed-based Low-pass Filter for Noisy
-  Input in Interactive Systems* (CHI 2012).
-- **PhilJay / MPAndroidChart** - charts on the Data screen.
-- The sensor work was developed and verified on an **iQOO 13**.
+- **Google** — Gemma, LiteRT-LM, and ML Kit Face Detection.
+- **Bolna AI & Sarvam AI** — 2-way multilingual voice telephony (`saaras:v4` / `bulbul:v3`).
+- **OpenCV** — Android SDK 4.7.0 vendored under [`opencv/`](opencv).
+- **k2-fsa / sherpa-onnx** & **OpenAI Whisper** — offline speech recognition.
+- **Casiez, Roussel & Vogel** — *1€ Filter* (ACM CHI 2012).
+- **PhilJay / MPAndroidChart** — charts on the Data screen.
 
 ---
 
 ## License
 
-No licence file has been added to this repository yet. Third-party components keep their own
-licences: OpenCV and its dependencies under [`opencv/etc/licenses/`](opencv/etc/licenses),
-sherpa-onnx under Apache 2.0, and the Gemma model under Google's Gemma terms of use.
+No root `LICENSE` file has been added to this repository yet. Third-party components retain their respective licences: OpenCV and dependencies under [`opencv/etc/licenses/`](opencv/etc/licenses), `sherpa-onnx` under Apache 2.0, and Gemma under Google's Gemma Terms of Use.
 
 <div align="center">
 <br/>
-<sub><b>Vakyam</b> - Gaze → Keywords → Sentence → Voice</sub>
+<sub><b>Vakyam 2.0</b> · Gaze → Keywords → Sentence → Voice &amp; 2-Way Call</sub>
 </div>
